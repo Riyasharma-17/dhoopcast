@@ -1,0 +1,5 @@
+# OWNER: B. SAM template. Resources to add: HttpApi, 4 Lambdas, SubsTable (DynamoDB),
+# DataBucket (S3, block public access), AlertsTopic (SNS), notifier schedule rate(5 minutes).
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Resources: {}
