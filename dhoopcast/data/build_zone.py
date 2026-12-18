@@ -1,63 +1,110 @@
+import argparse
 import csv
 import datetime as dt
 import json
 import math
 import os
-from shapely.geometry import Polygon
+import struct
+import urllib.parse
+import urllib.request
+from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import unary_union
 
 from sun import solar_position
-from shadow import shadow_of
-
-# Locked hero zone: Amrita Vishwa Vidyapeetham, Amaravati
-CENTER_LAT = 16.45815
-CENTER_LON = 80.53430
-DATE = dt.date(2026, 12, 21)  # Winter solstice model
+from shadow import shadow_of, shade_fraction
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-BUILDINGS_PATH = os.path.join(BASE_DIR, "buildings.json")
-OVERRIDES_PATH = os.path.join(BASE_DIR, "height_overrides.csv")
-OUT_DIR = os.path.join(BASE_DIR, "..", "web", "shadows")
-RESULTS_DIR = os.path.join(BASE_DIR, "..", "results")
-os.makedirs(OUT_DIR, exist_ok=True)
-os.makedirs(RESULTS_DIR, exist_ok=True)
+DEFAULT_BBOX = "16.4559,80.5318,16.4604,80.5368"  # south,west,north,east (Amrita Amaravati)
+DEFAULT_DATE = "2026-12-21"
+CELL_SIZE_M = 2.0
 
 
-def to_local(lat, lon):
-    x = (lon - CENTER_LON) * 111320.0 * math.cos(math.radians(CENTER_LAT))
-    y = (lat - CENTER_LAT) * 110574.0
-    return x, y
+def parse_bbox(bbox_str):
+    parts = [float(x.strip()) for x in bbox_str.split(",")]
+    if len(parts) != 4:
+        raise ValueError("bbox must be 'south,west,north,east'")
+    return tuple(parts)
 
 
-def to_latlon(x, y):
-    lat = CENTER_LAT + y / 110574.0
-    lon = CENTER_LON + x / (111320.0 * math.cos(math.radians(CENTER_LAT)))
-    return round(lon, 6), round(lat, 6)  # GeoJSON order: [lon, lat]
+def fetch_overpass(query, out_path):
+    url = "https://overpass-api.de/api/interpreter"
+    data = urllib.parse.urlencode({"data": query}).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers={"User-Agent": "DhoopCast/1.0"})
+    with urllib.request.urlopen(req, timeout=90) as resp:
+        raw = resp.read().decode("utf-8")
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(raw)
+    return json.loads(raw)
 
 
-def load_overrides():
+def load_json_or_fetch(path, query, fetch):
+    if fetch or not os.path.exists(path):
+        print(f"Fetching from Overpass -> {os.path.basename(path)} ...")
+        return fetch_overpass(query, path)
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Build all DhoopCast artifacts for a zone.")
+    parser.add_argument("--bbox", default=DEFAULT_BBOX, help="south,west,north,east")
+    parser.add_argument("--date", default=DEFAULT_DATE, help="YYYY-MM-DD (default: 2026-12-21)")
+    parser.add_argument("--zone", default="amrita_amaravati", help="Zone name label")
+    parser.add_argument("--fetch", action="store_true", help="Re-fetch buildings & roads from Overpass")
+    args = parser.parse_args()
+
+    south, west, north, east = parse_bbox(args.bbox)
+    center_lat = (south + north) / 2.0
+    center_lon = (west + east) / 2.0
+    date_obj = dt.date.fromisoformat(args.date)
+
+    out_shadows = os.path.join(BASE_DIR, "..", "web", "shadows")
+    out_artifacts = os.path.join(BASE_DIR, "artifacts")
+    out_results = os.path.join(BASE_DIR, "..", "results")
+    for d in (out_shadows, out_artifacts, out_results):
+        os.makedirs(d, exist_ok=True)
+
+    def to_local(lat, lon):
+        x = (lon - center_lon) * 111320.0 * math.cos(math.radians(center_lat))
+        y = (lat - center_lat) * 110574.0
+        return x, y
+
+    def to_latlon(x, y):
+        lat = center_lat + y / 110574.0
+        lon = center_lon + x / (111320.0 * math.cos(math.radians(center_lat)))
+        return round(lon, 6), round(lat, 6)
+
+    def geom_to_geojson(geom):
+        if geom.is_empty:
+            return None
+        s = geom.simplify(0.5, preserve_topology=True)
+        if s.geom_type == "Polygon":
+            return {"type": "Polygon", "coordinates": [[to_latlon(x, y) for x, y in s.exterior.coords]]}
+        if s.geom_type == "MultiPolygon":
+            return {"type": "MultiPolygon", "coordinates": [[[to_latlon(x, y) for x, y in p.exterior.coords]] for p in s.geoms]}
+        return None
+
+    # 1. Load buildings & overrides
+    b_query = f'[out:json][timeout:60];(way["building"]({south},{west},{north},{east}););out body geom;'
+    r_query = f'[out:json][timeout:60];(way["highway"]({south},{west},{north},{east}););out body geom;'
+    b_data = load_json_or_fetch(os.path.join(BASE_DIR, "buildings.json"), b_query, args.fetch)
+    r_data = load_json_or_fetch(os.path.join(BASE_DIR, "roads.json"), r_query, args.fetch)
+
     overrides = {}
-    if not os.path.exists(OVERRIDES_PATH):
-        return overrides
-    with open(OVERRIDES_PATH, "r", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            wid = str(row.get("id", "")).strip()
-            h_val = str(row.get("height_m", "")).strip()
-            if wid and h_val:
-                try:
-                    overrides[wid] = float(h_val)
-                except ValueError:
-                    pass
-    return overrides
-
-
-def load_buildings():
-    overrides = load_overrides()
-    with open(BUILDINGS_PATH, "r", encoding="utf-8") as f:
-        data = json.load(f)
+    ov_path = os.path.join(BASE_DIR, "height_overrides.csv")
+    if os.path.exists(ov_path):
+        with open(ov_path, "r", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                wid, hv = str(row.get("id", "")).strip(), str(row.get("height_m", "")).strip()
+                if wid and hv:
+                    try:
+                        overrides[wid] = float(hv)
+                    except ValueError:
+                        pass
 
     buildings = []
-    for el in data.get("elements", []):
+    counts = {"measured": 0, "surveyed": 0, "estimated": 0, "assumed": 0}
+    for el in b_data.get("elements", []):
         if el.get("type") != "way" or "geometry" not in el:
             continue
         coords = [to_local(pt["lat"], pt["lon"]) for pt in el["geometry"]]
@@ -66,105 +113,136 @@ def load_buildings():
         poly = Polygon(coords).buffer(0)
         if poly.is_empty:
             continue
-
         wid = str(el["id"])
         tags = el.get("tags", {})
-
-        # Priority ladder from blueprint
         if "height" in tags:
             try:
-                height_m = float(str(tags["height"]).replace("m", "").strip())
-                h_class = "measured"
+                h, hc = float(str(tags["height"]).replace("m", "").strip()), "measured"
             except ValueError:
-                height_m, h_class = 9.0, "assumed"
+                h, hc = 9.0, "assumed"
         elif wid in overrides:
-            height_m = overrides[wid]
-            h_class = "surveyed"
+            h, hc = overrides[wid], "surveyed"
         elif "building:levels" in tags:
-            height_m = float(tags["building:levels"]) * 3.0
-            h_class = "estimated"
+            h, hc = float(tags["building:levels"]) * 3.0, "estimated"
         else:
-            height_m, h_class = 9.0, "assumed"
+            h, hc = 9.0, "assumed"
+        counts[hc] += 1
+        buildings.append((wid, poly, h, hc))
 
-        buildings.append((wid, poly, height_m, h_class))
-    return buildings
+    total_b = len(buildings)
+    with open(os.path.join(out_results, "height_stats.json"), "w", encoding="utf-8") as f:
+        json.dump({
+            "zone": args.zone,
+            "total_buildings": total_b,
+            "counts": counts,
+            "percentages": {k: round((v / total_b * 100.0) if total_b else 0.0, 1) for k, v in counts.items()},
+        }, f, indent=2)
 
+    # 2. Load road graph
+    nodes, edges = {}, []
+    for el in r_data.get("elements", []):
+        if el.get("type") != "way" or "geometry" not in el or "nodes" not in el:
+            continue
+        nids, geom = el["nodes"], el["geometry"]
+        for i in range(len(nids) - 1):
+            u, v = str(nids[i]), str(nids[i + 1])
+            nodes[u] = [round(geom[i]["lat"], 6), round(geom[i]["lon"], 6)]
+            nodes[v] = [round(geom[i + 1]["lat"], 6), round(geom[i + 1]["lon"], 6)]
+            seg = LineString([to_local(geom[i]["lat"], geom[i]["lon"]), to_local(geom[i + 1]["lat"], geom[i + 1]["lon"])])
+            if seg.length > 0.1:
+                edges.append({"u": u, "v": v, "len_m": round(seg.length, 2), "line": seg})
 
-def geom_to_geojson_coords(geom):
-    if geom.is_empty:
-        return None
-    simplified = geom.simplify(0.5, preserve_topology=True)
-    if simplified.geom_type == "Polygon":
-        ext = [to_latlon(x, y) for x, y in simplified.exterior.coords]
-        return {"type": "Polygon", "coordinates": [ext]}
-    if simplified.geom_type == "MultiPolygon":
-        polys = []
-        for p in simplified.geoms:
-            ext = [to_latlon(x, y) for x, y in p.exterior.coords]
-            polys.append([ext])
-        return {"type": "MultiPolygon", "coordinates": polys}
-    return None
+    # 3. Prepare 2m sungrid
+    bldg_union = unary_union([p for _, p, _, _ in buildings]) if buildings else None
+    x_min, y_min = to_local(south, west)
+    x_max, y_max = to_local(north, east)
+    nx = int(math.ceil((x_max - x_min) / CELL_SIZE_M))
+    ny = int(math.ceil((y_max - y_min) / CELL_SIZE_M))
+    n_cells = nx * ny
+    points, inside_bldg = [], []
+    for iy in range(ny):
+        cy = y_min + (iy + 0.5) * CELL_SIZE_M
+        for ix in range(nx):
+            pt = Point(x_min + (ix + 0.5) * CELL_SIZE_M, cy)
+            points.append(pt)
+            inside_bldg.append(bldg_union.contains(pt) if bldg_union else False)
 
+    start = dt.datetime.combine(date_obj, dt.time(8, 0))
+    slots = []
+    edge_shades = [[] for _ in edges]
+    buf = bytearray((35 * n_cells + 7) // 8)
 
-def main():
-    buildings = load_buildings()
-    total = len(buildings)
-    print(f"Loaded {total} buildings from buildings.json")
+    print(f"Building zone '{args.zone}' ({args.date}): {total_b} buildings, {len(nodes)} nodes, {len(edges)} edges, {nx}x{ny} grid")
 
-    # Write results/height_stats.json
-    counts = {"measured": 0, "surveyed": 0, "estimated": 0, "assumed": 0}
-    for _, _, _, h_class in buildings:
-        counts[h_class] += 1
-
-    stats = {
-        "zone": "amrita_amaravati",
-        "total_buildings": total,
-        "counts": counts,
-        "percentages": {
-            k: round((v / total * 100.0) if total else 0.0, 1)
-            for k, v in counts.items()
-        },
-    }
-    stats_path = os.path.join(RESULTS_DIR, "height_stats.json")
-    with open(stats_path, "w", encoding="utf-8") as f:
-        json.dump(stats, f, indent=2)
-    print(f"Wrote {stats_path}: {stats['percentages']}")
-
-    # Generate 35 slots from 08:00 to 16:30 IST every 15 minutes
-    start = dt.datetime.combine(DATE, dt.time(8, 0))
-    for i in range(35):
-        ist_dt = start + dt.timedelta(minutes=15 * i)
+    for s_idx in range(35):
+        ist_dt = start + dt.timedelta(minutes=15 * s_idx)
         utc_dt = ist_dt - dt.timedelta(hours=5, minutes=30)
-        slot_label = ist_dt.strftime("%H%M")
-        elev, az = solar_position(CENTER_LAT, CENTER_LON, utc_dt)
+        slot_str = ist_dt.strftime("%H:%M")
+        slots.append(slot_str)
+        elev, az = solar_position(center_lat, center_lon, utc_dt)
 
         features = []
+        raw_shadows = []
         if elev >= 8.0:
-            for wid, poly, h, h_class in buildings:
+            for wid, poly, h, hc in buildings:
                 if h / math.tan(math.radians(elev)) > 120.0:
                     continue
-                s = shadow_of(poly, h, elev, az)
-                if s and not s.is_empty:
-                    gj_geom = geom_to_geojson_coords(s)
-                    if gj_geom:
+                sh = shadow_of(poly, h, elev, az)
+                if sh and not sh.is_empty:
+                    raw_shadows.append(sh)
+                    gj = geom_to_geojson(sh)
+                    if gj:
                         features.append({
                             "type": "Feature",
                             "properties": {
                                 "id": wid,
-                                "slot": ist_dt.strftime("%H:%M"),
+                                "slot": slot_str,
                                 "elevation": round(elev, 1),
                                 "azimuth": round(az, 1),
                                 "height_m": round(h, 1),
-                                "height_class": h_class,
+                                "height_class": hc,
                             },
-                            "geometry": gj_geom,
+                            "geometry": gj,
                         })
 
-        out_path = os.path.join(OUT_DIR, f"shadows_{slot_label}.geojson")
-        with open(out_path, "w", encoding="utf-8") as f:
+        with open(os.path.join(out_shadows, f"shadows_{ist_dt.strftime('%H%M')}.geojson"), "w", encoding="utf-8") as f:
             json.dump({"type": "FeatureCollection", "features": features}, f)
 
-    print("Regenerated all 35 shadow GeoJSON files with height_class!")
+        merged = unary_union(raw_shadows) if raw_shadows else None
+        for idx, e in enumerate(edges):
+            edge_shades[idx].append(0 if merged is None else round(shade_fraction(e["line"], merged) * 100))
+
+        base_bit = s_idx * n_cells
+        for c_idx, pt in enumerate(points):
+            if not inside_bldg[c_idx] and elev >= 8.0 and (merged is None or not merged.contains(pt)):
+                bp = base_bit + c_idx
+                buf[bp >> 3] |= 1 << (bp & 7)
+
+    # 4. Write edges.json & sungrid.bin
+    with open(os.path.join(out_artifacts, "edges.json"), "w", encoding="utf-8") as f:
+        json.dump({
+            "zone": args.zone,
+            "center": [round(center_lat, 5), round(center_lon, 5)],
+            "slots": slots,
+            "nodes": nodes,
+            "edges": [{"u": e["u"], "v": e["v"], "len_m": e["len_m"], "shade": edge_shades[i]} for i, e in enumerate(edges)],
+        }, f)
+
+    header = json.dumps({
+        "zone": args.zone,
+        "center": [round(center_lat, 5), round(center_lon, 5)],
+        "origin_m": [round(x_min, 3), round(y_min, 3)],
+        "cell_size_m": CELL_SIZE_M,
+        "nx": nx,
+        "ny": ny,
+        "slots": slots,
+    }).encode("utf-8")
+    with open(os.path.join(out_artifacts, "sungrid.bin"), "wb") as f:
+        f.write(struct.pack("<I", len(header)))
+        f.write(header)
+        f.write(buf)
+
+    print("Done! Regenerated 35 shadows, height_stats.json, edges.json, and sungrid.bin.")
 
 
 if __name__ == "__main__":
