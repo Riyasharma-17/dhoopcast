@@ -119,6 +119,8 @@
       border-top: 2px solid var(--border);
       padding: 10px 12px;
       flex-shrink: 1;
+      width: 100%;
+      max-width: 100%;
       max-height: 48dvh;
       overflow-y: auto;
       overflow-x: hidden;
@@ -224,6 +226,22 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    @media (max-width: 380px) {
+      .slider-track-wrap {
+        flex-wrap: wrap;
+        row-gap: 2px;
+      }
+      .slider-track-wrap input[type="range"] {
+        order: -1;
+        flex: 1 0 100%;
+      }
+      .slider-track-wrap .slider-bound:last-child {
+        margin-left: auto;
+      }
     }
 
     .slider-bound {
@@ -258,6 +276,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      max-width: 100%;
     }
 
     .button-group {
@@ -265,6 +284,7 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
+      max-width: 100%;
     }
 
     button {
@@ -369,13 +389,14 @@
       font-size: var(--font-size);
       font-weight: 700;
       min-height: var(--tap-min);
+      max-width: calc(100vw - 84px);
+      overflow-wrap: anywhere;
       padding: 6px 12px;
       border: none;
       border-radius: 6px;
       background: var(--surface);
       color: var(--text);
       cursor: pointer;
-      white-space: nowrap;
     }
 
     .recentre-btn:hover {
@@ -404,6 +425,8 @@
       border-top: 2px solid var(--border);
       padding-top: 10px;
       margin-top: 2px;
+      max-width: 100%;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -455,6 +478,8 @@
       border-radius: 10px;
       background: var(--surface-alt);
       padding: 10px;
+      max-width: 100%;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -567,6 +592,8 @@
       border-top: 2px solid var(--border);
       padding-top: 10px;
       margin-top: 2px;
+      max-width: 100%;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -581,6 +608,8 @@
       border-radius: 10px;
       background: var(--surface-alt);
       padding: 10px;
+      max-width: 100%;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -641,8 +670,11 @@
       align-items: stretch;
     }
 
+    input[type="text"],
+    input[type="email"],
     .spot-email-input {
       font: inherit;
+      font-size: max(16px, var(--font-size));
       min-height: var(--tap-min);
       min-width: 0;
       flex: 1 1 200px;
@@ -1125,8 +1157,12 @@
         }
       }).addTo(map);
 
+      const bounds = shadowLayer.getBounds();
+      if (!zoneBounds && bounds.isValid()) {
+        zoneBounds = bounds;
+      }
+
       if (shouldFitBounds) {
-        const bounds = shadowLayer.getBounds();
         if (bounds.isValid()) {
           hasFittedZone = true;
           focusZoneBounds(bounds);
@@ -1311,13 +1347,14 @@
 
       try {
         const res = await fetch(url, { ...options, signal: controller.signal });
+        const rawText = await res.text();
         let payload = null;
         try {
-          payload = await res.json();
+          payload = rawText ? JSON.parse(rawText) : null;
         } catch (_parseErr) {
           payload = null;
         }
-        return { res, payload };
+        return { res, payload, rawText };
       } catch (err) {
         if (timedOut) {
           const timeoutErr = new Error("Request timed out after 15 seconds. Please try again.");
@@ -1485,6 +1522,16 @@
           opacity: 0.95,
           dashArray: "8 8"
         }).addTo(map);
+      }
+
+      const routeGroup = L.featureGroup([sunnyLine, shortestLine].filter(Boolean));
+      const routeBounds = routeGroup.getBounds();
+      if (routeBounds.isValid()) {
+        hasFittedZone = true;
+        requestAnimationFrame(() => {
+          map.invalidateSize(false);
+          map.fitBounds(routeBounds, { padding: [40, 40], maxZoom: 19 });
+        });
       }
 
       shortestLen.textContent = `Length: ${Math.round(Number(shortest.len_m))} m`;
@@ -2063,7 +2110,7 @@
       setSpotAlertFeedback("", false);
 
       try {
-        const { res, payload } = await fetchJsonWithTimeout(
+        const { res, payload, rawText } = await fetchJsonWithTimeout(
           `${API_BASE}/subscribe`,
           {
             method: "POST",
@@ -2077,18 +2124,22 @@
           subscribeAbortController
         );
 
-        if (!res.ok) {
-          if (isEndpointNotDeployed(res, payload)) {
-            setSpotAlertFeedback("This feature isn't available yet, please try again shortly.", true);
+        if (res.status === 400) {
+          const err400 = payload && typeof payload.error === "string" && payload.error.trim()
+            ? payload.error.trim()
+            : (payload && typeof payload.message === "string" && payload.message.trim() ? payload.message.trim() : "");
+          if (err400) {
+            setSpotAlertFeedback(err400, true);
           } else {
-            const msg = payload && payload.error ? payload.error : `Could not set up the alert (HTTP ${res.status}).`;
-            setSpotAlertFeedback(msg, true);
+            console.error("Subscribe error response:", res.status, rawText || payload);
+            setSpotAlertFeedback("The alert service had a problem (status 400). Please try again or tell the team.", true);
           }
           return;
         }
 
-        if (payload && payload.error) {
-          setSpotAlertFeedback(payload.error, true);
+        if (!res.ok || (payload && payload.error)) {
+          console.error("Subscribe error response:", res.status, rawText || payload);
+          setSpotAlertFeedback(`The alert service had a problem (status ${res.status}). Please try again or tell the team.`, true);
           return;
         }
 
@@ -2098,11 +2149,8 @@
         setSpotAlertFeedback(successNote, false);
       } catch (err) {
         if (err && err.name === "AbortError") return;
-        if (err && (err.isTimeout || err.isNetwork)) {
-          setSpotAlertFeedback(err.message, true);
-        } else {
-          setSpotAlertFeedback("Could not reach the alert server. Please check your connection and try again.", true);
-        }
+        console.error("Subscribe request failure:", err);
+        setSpotAlertFeedback("The alert service had a problem (status 0). Please try again or tell the team.", true);
       } finally {
         spotAlertBtn.disabled = false;
         spotAlertBtn.textContent = "Send alert link";
@@ -2158,23 +2206,40 @@
       return { aLatLng, bLatLng, tIndex };
     }
 
+    function parseSpotParams() {
+      const params = new URLSearchParams(window.location.search);
+      const spotLatLng = parseLatLonParam(params.get("spot"));
+      if (!spotLatLng) return null;
+      if (params.has("t")) {
+        const tRaw = (params.get("t") || "").trim();
+        const tIndex = SLOTS.findIndex((slot) => slot.label === tRaw);
+        if (tIndex < 0) return null;
+        return { spotLatLng, tIndex };
+      }
+      return { spotLatLng, tIndex: initialIndex };
+    }
+
+    function placeSpotPin(latlng) {
+      spotPoint = latlng;
+      if (spotMarker) {
+        spotMarker.setLatLng(spotPoint);
+      } else {
+        spotMarker = L.marker(spotPoint, {
+          icon: L.divIcon({
+            className: "",
+            html: '<div class="spot-pin">S</div>',
+            iconSize: [38, 38],
+            iconAnchor: [19, 19]
+          }),
+          title: "Selected spot"
+        }).addTo(map);
+      }
+      fetchSpotSun(spotPoint);
+    }
+
     map.on("click", (e) => {
       if (isSpotMode) {
-        spotPoint = e.latlng;
-        if (spotMarker) {
-          spotMarker.setLatLng(spotPoint);
-        } else {
-          spotMarker = L.marker(spotPoint, {
-            icon: L.divIcon({
-              className: "",
-              html: '<div class="spot-pin">S</div>',
-              iconSize: [38, 38],
-              iconAnchor: [19, 19]
-            }),
-            title: "Selected spot"
-          }).addTo(map);
-        }
-        fetchSpotSun(spotPoint);
+        placeSpotPin(e.latlng);
         return;
       }
 
@@ -2201,11 +2266,16 @@
 
     updatePlayControls();
     const demoParams = parseDemoRouteParams();
+    const spotParams = demoParams ? null : parseSpotParams();
     if (demoParams) {
       selectSlot(demoParams.tIndex, { fitBounds: true });
       setRouteMode(true);
       placeStartPoint(demoParams.aLatLng);
       placeEndPoint(demoParams.bLatLng);
+    } else if (spotParams) {
+      selectSlot(spotParams.tIndex, { fitBounds: true });
+      setSpotMode(true);
+      placeSpotPin(spotParams.spotLatLng);
     } else {
       selectSlot(initialIndex, { fitBounds: true });
     }
