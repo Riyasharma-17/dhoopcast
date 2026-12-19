@@ -736,7 +736,6 @@
 
           <div id="routeCard" class="route-card" hidden>
             <div id="routeDemoBanner" class="demo-banner" hidden>DEMO DATA: API not connected. Do not use in the video.</div>
-            <div id="routeNote" class="route-note" hidden></div>
             <div class="route-columns">
               <div class="route-col">
                 <div class="route-col-title">
@@ -757,6 +756,8 @@
                 <div id="sunnySun" class="route-metric"></div>
               </div>
             </div>
+            <p id="routeSnapNote" class="route-pace-note" hidden></p>
+            <div id="routeNote" class="route-note" hidden></div>
             <p class="route-pace-note">Walking time assumes 1.1 m/s, an easy older-adult pace.</p>
           </div>
         </div>
@@ -783,6 +784,7 @@
               <span id="spotFirstSun" class="sun-badge" hidden></span>
               <span id="spotConfidence" class="sun-badge" hidden></span>
             </div>
+            <div id="spotNote" class="route-note" hidden></div>
 
             <form id="spotAlertForm" class="spot-alert-box" novalidate>
               <label class="time-label" for="spotEmailInput">Alert me 15 minutes before the first sun</label>
@@ -801,7 +803,8 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const API_BASE = "";
+    const API_BASE = "https://qzz9pykqsk.execute-api.ap-south-1.amazonaws.com/default";
+    const REQUEST_TIMEOUT_MS = 15000;
 
     const START_MINUTES = 8 * 60;
     const END_MINUTES = 16 * 60 + 30;
@@ -896,6 +899,7 @@
     const routeError = document.getElementById("routeError");
     const routeCard = document.getElementById("routeCard");
     const routeDemoBanner = document.getElementById("routeDemoBanner");
+    const routeSnapNote = document.getElementById("routeSnapNote");
     const routeNote = document.getElementById("routeNote");
     const shortestLen = document.getElementById("shortestLen");
     const shortestMin = document.getElementById("shortestMin");
@@ -916,6 +920,7 @@
     const spotEmptyMsg = document.getElementById("spotEmptyMsg");
     const spotFirstSun = document.getElementById("spotFirstSun");
     const spotConfidence = document.getElementById("spotConfidence");
+    const spotNote = document.getElementById("spotNote");
     const spotAlertForm = document.getElementById("spotAlertForm");
     const spotEmailInput = document.getElementById("spotEmailInput");
     const spotAlertBtn = document.getElementById("spotAlertBtn");
@@ -1078,17 +1083,14 @@
         return inFlight.get(file);
       }
 
-      const req = fetch(file)
-        .then((res) => {
-          if (!res.ok) {
+      const req = fetchJsonWithTimeout(file, {})
+        .then(({ res, payload }) => {
+          if (!res.ok || !payload) {
             throw new Error(`HTTP ${res.status}`);
           }
-          return res.json();
-        })
-        .then((data) => {
-          shadowCache.set(file, data);
+          shadowCache.set(file, payload);
           inFlight.delete(file);
-          return data;
+          return payload;
         })
         .catch((err) => {
           inFlight.delete(file);
@@ -1128,7 +1130,7 @@
         if (token !== activeLoadToken) return;
         renderShadows(data, shouldFit);
         preloadNeighbours(clamped);
-      } catch (_err) {
+      } catch (err) {
         if (token !== activeLoadToken) return;
         if (shadowLayer) {
           map.removeLayer(shadowLayer);
@@ -1139,7 +1141,10 @@
         if (shouldFit && !hasFittedZone) {
           map.fitWorld();
         }
-        setStatus(`Could not load shadows for ${slot.label} IST.`, true);
+        const msg = err && (err.isTimeout || err.isNetwork)
+          ? err.message
+          : `Could not load shadows for ${slot.label} IST.`;
+        setStatus(msg, true);
       }
     }
 
@@ -1191,9 +1196,57 @@
       clearRouteLines();
       routeCard.hidden = true;
       routeDemoBanner.hidden = true;
+      routeSnapNote.hidden = true;
+      routeSnapNote.textContent = "";
       routeNote.hidden = true;
       routeNote.textContent = "";
       setRouteError("");
+    }
+
+    async function fetchJsonWithTimeout(url, options, externalController) {
+      const controller = new AbortController();
+      let timedOut = false;
+      const onExternalAbort = () => controller.abort();
+      if (externalController) {
+        if (externalController.signal.aborted) {
+          controller.abort();
+        } else {
+          externalController.signal.addEventListener("abort", onExternalAbort, { once: true });
+        }
+      }
+
+      const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, REQUEST_TIMEOUT_MS);
+
+      try {
+        const res = await fetch(url, { ...options, signal: controller.signal });
+        let payload = null;
+        try {
+          payload = await res.json();
+        } catch (_parseErr) {
+          payload = null;
+        }
+        return { res, payload };
+      } catch (err) {
+        if (timedOut) {
+          const timeoutErr = new Error("Request timed out after 15 seconds. Please try again.");
+          timeoutErr.isTimeout = true;
+          throw timeoutErr;
+        }
+        if (err && err.name === "AbortError") {
+          throw err;
+        }
+        const netErr = new Error("Could not connect to the server (network or CORS error). Please check your connection and try again.");
+        netErr.isNetwork = true;
+        throw netErr;
+      } finally {
+        clearTimeout(timer);
+        if (externalController) {
+          externalController.signal.removeEventListener("abort", onExternalAbort);
+        }
+      }
     }
 
     function updateRoutePrompt() {
@@ -1346,24 +1399,48 @@
       }
 
       shortestLen.textContent = `Length: ${Math.round(Number(shortest.len_m))} m`;
-      shortestMin.textContent = `Walk: ${shortest.minutes} min`;
-      shortestSun.textContent = `Direct sun: ${shortest.sun_pct}%`;
+      shortestMin.textContent = `Walk: ${Number(shortest.minutes).toFixed(1)} min`;
+      shortestSun.textContent = `Direct sun: ${Math.round(Number(shortest.sun_pct))}%`;
 
       sunnyLen.textContent = `Length: ${Math.round(Number(sunny.len_m))} m`;
-      sunnyMin.textContent = `Walk: ${sunny.minutes} min`;
-      sunnySun.textContent = `Direct sun: ${sunny.sun_pct}%`;
+      sunnyMin.textContent = `Walk: ${Number(sunny.minutes).toFixed(1)} min`;
+      sunnySun.textContent = `Direct sun: ${Math.round(Number(sunny.sun_pct))}%`;
 
       routeDemoBanner.hidden = !isMock;
 
-      const apiNote = typeof data.note === "string" ? data.note.trim() : "";
-      const nearlySame = coordsMatch(shortestCoords, sunnyCoords) ||
-        Math.abs(Number(sunny.sun_pct) - Number(shortest.sun_pct)) <= SUN_DIFF_THRESHOLD;
+      const snapped = Array.isArray(data.snapped_m) ? data.snapped_m : [];
+      const snapStart = snapped.length > 0 ? Math.round(Number(snapped[0])) : 0;
+      const snapEnd = snapped.length > 1 ? Math.round(Number(snapped[1])) : 0;
+      const snapParts = [];
+      if (Number.isFinite(snapStart) && snapStart > 0) {
+        snapParts.push(`Start moved ${snapStart} m to the nearest street`);
+      }
+      if (Number.isFinite(snapEnd) && snapEnd > 0) {
+        snapParts.push(`End moved ${snapEnd} m to the nearest street`);
+      }
+      if (snapParts.length > 0) {
+        routeSnapNote.textContent = `${snapParts.join(". ")}.`;
+        routeSnapNote.hidden = false;
+      } else {
+        routeSnapNote.textContent = "";
+        routeSnapNote.hidden = true;
+      }
 
+      const apiNote = typeof data.note === "string" ? data.note.trim() : "";
+      const sunDiff = Math.abs(Number(sunny.sun_pct) - Number(shortest.sun_pct));
+      const nearlySame = coordsMatch(shortestCoords, sunnyCoords) || sunDiff < SUN_DIFF_THRESHOLD;
+      const apiAlreadySaysSunniest = /already.*(?:sunniest|as sunny|sunny as it gets)|same.*route|identical/i.test(apiNote);
+
+      const noteParts = [];
       if (apiNote) {
-        routeNote.textContent = apiNote;
-        routeNote.hidden = false;
-      } else if (nearlySame) {
-        routeNote.textContent = "The shortest route is already the sunniest.";
+        noteParts.push(apiNote);
+      }
+      if (nearlySame && !apiAlreadySaysSunniest) {
+        noteParts.push("The shortest route is already the sunniest.");
+      }
+
+      if (noteParts.length > 0) {
+        routeNote.textContent = noteParts.join(" ");
         routeNote.hidden = false;
       } else {
         routeNote.textContent = "";
@@ -1386,8 +1463,7 @@
       const from = [startPoint.lat, startPoint.lng];
       const to = [endPoint.lat, endPoint.lng];
 
-      const apiBase = API_BASE.trim().replace(/\/+$/, "");
-      if (!apiBase) {
+      if (API_BASE === "") {
         // MOCK DATA: remove before demo
         const mockData = buildMockRouteResponse(from, to, wVal);
         renderRouteResult(mockData, true);
@@ -1400,20 +1476,19 @@
       routeAbortController = new AbortController();
       const token = ++routeRequestToken;
 
-      try {
-        const res = await fetch(`${apiBase}/route`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ from, to, slot: slotLabel, w: wVal }),
-          signal: routeAbortController.signal
-        });
+      routePrompt.textContent = "Calculating route...";
+      setRouteError("");
 
-        let payload = null;
-        try {
-          payload = await res.json();
-        } catch (_parseErr) {
-          payload = null;
-        }
+      try {
+        const { res, payload } = await fetchJsonWithTimeout(
+          `${API_BASE}/route`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ from, to, slot: slotLabel, w: wVal })
+          },
+          routeAbortController
+        );
 
         if (token !== routeRequestToken) return;
 
@@ -1438,7 +1513,15 @@
         if (token !== routeRequestToken) return;
         clearRouteLines();
         routeCard.hidden = true;
-        setRouteError(formatFriendlyRouteError("", "network"));
+        if (err && (err.isTimeout || err.isNetwork)) {
+          setRouteError(err.message);
+        } else {
+          setRouteError(formatFriendlyRouteError("", "network"));
+        }
+      } finally {
+        if (token === routeRequestToken) {
+          updateRoutePrompt();
+        }
       }
     }
 
@@ -1608,6 +1691,8 @@
       spotFirstSun.textContent = "";
       spotConfidence.hidden = true;
       spotConfidence.textContent = "";
+      spotNote.hidden = true;
+      spotNote.textContent = "";
       spotAlertBtn.disabled = false;
       spotAlertBtn.textContent = "Send alert link";
       setSpotAlertFeedback("", false);
@@ -1692,6 +1777,14 @@
         spotConfidence.textContent = "";
       }
 
+      if (typeof data.note === "string" && data.note.trim()) {
+        spotNote.textContent = data.note.trim();
+        spotNote.hidden = false;
+      } else {
+        spotNote.hidden = true;
+        spotNote.textContent = "";
+      }
+
       spotSpeakBtn.hidden = !speechSupported;
       stopSpeech();
       setSpotAlertFeedback("", false);
@@ -1701,9 +1794,16 @@
       requestAnimationFrame(() => map.invalidateSize());
     }
 
+    function isEndpointNotDeployed(res, payload) {
+      if (res.status === 404 || res.status === 502 || res.status === 503) {
+        return true;
+      }
+      const msg = payload && typeof payload.message === "string" ? payload.message : "";
+      return /missing authentication token|not found/i.test(msg);
+    }
+
     async function fetchSpotSun(latlng) {
-      const apiBase = API_BASE.trim().replace(/\/+$/, "");
-      if (!apiBase) {
+      if (API_BASE === "") {
         // MOCK DATA: remove before demo
         renderSpotResult(buildMockSpotResponse(), true);
         return;
@@ -1719,22 +1819,19 @@
       setSpotError("");
 
       try {
-        const url = `${apiBase}/spot?lat=${encodeURIComponent(latlng.lat)}&lon=${encodeURIComponent(latlng.lng)}`;
-        const res = await fetch(url, { signal: spotAbortController.signal });
-
-        let payload = null;
-        try {
-          payload = await res.json();
-        } catch (_parseErr) {
-          payload = null;
-        }
+        const url = `${API_BASE}/spot?lat=${encodeURIComponent(latlng.lat)}&lon=${encodeURIComponent(latlng.lng)}`;
+        const { res, payload } = await fetchJsonWithTimeout(url, {}, spotAbortController);
 
         if (token !== spotRequestToken) return;
 
         if (!res.ok) {
-          const msg = payload && payload.error ? payload.error : `Spot server error (HTTP ${res.status}).`;
           spotCard.hidden = true;
-          setSpotError(msg);
+          if (isEndpointNotDeployed(res, payload)) {
+            setSpotError("This feature isn't available yet, please try again shortly.");
+          } else {
+            const msg = payload && payload.error ? payload.error : `Spot server error (HTTP ${res.status}).`;
+            setSpotError(msg);
+          }
           spotPrompt.textContent = "Tap map to try another spot";
           return;
         }
@@ -1751,7 +1848,11 @@
         if (err && err.name === "AbortError") return;
         if (token !== spotRequestToken) return;
         spotCard.hidden = true;
-        setSpotError("Could not reach the spot server. Please check your connection and try again.");
+        if (err && (err.isTimeout || err.isNetwork)) {
+          setSpotError(err.message);
+        } else {
+          setSpotError("Could not reach the spot server. Please check your connection and try again.");
+        }
         spotPrompt.textContent = "Tap map to try another spot";
       }
     }
@@ -1830,8 +1931,7 @@
         return;
       }
 
-      const apiBase = API_BASE.trim().replace(/\/+$/, "");
-      if (!apiBase) {
+      if (API_BASE === "") {
         // MOCK DATA: remove before demo
         buildMockSubscribeResponse(currentSpotData && currentSpotData.first_sun);
         setSpotAlertFeedback("Check your inbox and click the confirmation link from AWS to turn on the alert.", false);
@@ -1848,27 +1948,27 @@
       setSpotAlertFeedback("", false);
 
       try {
-        const res = await fetch(`${apiBase}/subscribe`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email,
-            lat: spotPoint.lat,
-            lon: spotPoint.lng
-          }),
-          signal: subscribeAbortController.signal
-        });
-
-        let payload = null;
-        try {
-          payload = await res.json();
-        } catch (_parseErr) {
-          payload = null;
-        }
+        const { res, payload } = await fetchJsonWithTimeout(
+          `${API_BASE}/subscribe`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              email,
+              lat: spotPoint.lat,
+              lon: spotPoint.lng
+            })
+          },
+          subscribeAbortController
+        );
 
         if (!res.ok) {
-          const msg = payload && payload.error ? payload.error : `Could not set up the alert (HTTP ${res.status}).`;
-          setSpotAlertFeedback(msg, true);
+          if (isEndpointNotDeployed(res, payload)) {
+            setSpotAlertFeedback("This feature isn't available yet, please try again shortly.", true);
+          } else {
+            const msg = payload && payload.error ? payload.error : `Could not set up the alert (HTTP ${res.status}).`;
+            setSpotAlertFeedback(msg, true);
+          }
           return;
         }
 
@@ -1877,10 +1977,17 @@
           return;
         }
 
-        setSpotAlertFeedback("Check your inbox and click the confirmation link from AWS to turn on the alert.", false);
+        const successNote = payload && typeof payload.note === "string" && payload.note.trim()
+          ? payload.note.trim()
+          : "Check your inbox and click the confirmation link from AWS to turn on the alert.";
+        setSpotAlertFeedback(successNote, false);
       } catch (err) {
         if (err && err.name === "AbortError") return;
-        setSpotAlertFeedback("Could not reach the alert server. Please check your connection and try again.", true);
+        if (err && (err.isTimeout || err.isNetwork)) {
+          setSpotAlertFeedback(err.message, true);
+        } else {
+          setSpotAlertFeedback("Could not reach the alert server. Please check your connection and try again.", true);
+        }
       } finally {
         spotAlertBtn.disabled = false;
         spotAlertBtn.textContent = "Send alert link";
