@@ -1,0 +1,7 @@
+- P01 (11:39, obs: shade, pred: sun): awning (hostel portico roof) — check photo P01.jpg if building >3 floors
+- P02 (11:40, obs: shade, pred: sun): tree (light tree shadow along perimeter wall) — photo P02.jpg
+- P06 (11:53, obs: shade, pred: sun): awning (under metal shed roof) — photo P06.jpg
+- P13 (12:14, obs: shade, pred: sun): awning / missing building (gate structure & security booth) — photo P13.jpg
+- P22 (12:21, obs: shade, pred: sun): tree (trees beside parking/plaza) — photo P22.jpg
+- P23 (12:21, obs: shade, pred: sun): tree (parked under tree) — photo P23.jpg
+- P24 (12:22, obs: shade, pred: sun): awning / missing building (loading bay overhang at dock) — photo P24.jpg
