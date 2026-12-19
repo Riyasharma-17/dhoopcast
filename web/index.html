@@ -1,13 +1,1380 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DhoopCast</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<style>html,body,#map{height:100%;margin:0}</style></head>
-<body><div id="map"></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-// OWNER: C. Replace centre with your zone. OSM attribution below is required by the licence.
-const map = L.map('map').setView([28.6139, 77.2090], 17);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-  {maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'}).addTo(map);
-</script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DhoopCast — Winter Sun &amp; Building Shadows</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --accent: #1e3a8a;
+      --accent-text: #ffffff;
+      --slate-fill: #64748b;
+      --slate-stroke: #334155;
+      --banner-bg: #fef3c7;
+      --banner-text: #451a03;
+      --banner-border: #d97706;
+      --error-bg: #fef2f2;
+      --error-text: #991b1b;
+      --error-border: #dc2626;
+      --font-size: 14px;
+      --time-size: 18px;
+      --tap-min: 40px;
+      --thumb-size: 22px;
+    }
+
+    body.big-text {
+      --bg: #ffffff;
+      --surface: #ffffff;
+      --surface-alt: #e2e8f0;
+      --text: #000000;
+      --muted: #1e293b;
+      --border: #0f172a;
+      --accent: #0f172a;
+      --accent-text: #ffffff;
+      --banner-bg: #fde047;
+      --banner-text: #000000;
+      --banner-border: #000000;
+      --error-bg: #fee2e2;
+      --error-text: #7f1d1d;
+      --error-border: #000000;
+      --font-size: 19px;
+      --time-size: 24px;
+      --tap-min: 50px;
+      --thumb-size: 32px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-size: var(--font-size);
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .model-banner {
+      background: var(--banner-bg);
+      color: var(--banner-text);
+      border-bottom: 2px solid var(--banner-border);
+      padding: 6px 12px;
+      font-weight: 600;
+      line-height: 1.3;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    #map {
+      flex: 1 1 auto;
+      min-height: 180px;
+      width: 100%;
+    }
+
+    #map.route-picking {
+      cursor: crosshair;
+    }
+
+    .controls-panel {
+      background: var(--surface);
+      border-top: 2px solid var(--border);
+      padding: 10px 12px;
+      flex-shrink: 0;
+      max-height: 48dvh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .controls-panel.has-route-panel {
+      max-height: 54dvh;
+    }
+
+    .panel-inner {
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .time-readout {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .time-label {
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .time-value {
+      font-size: var(--time-size);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sun-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1.5px solid var(--border);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sun-badge[hidden] {
+      display: none;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-track-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .slider-bound {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    input[type="range"] {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: var(--tap-min);
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      width: var(--thumb-size);
+      height: var(--thumb-size);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: var(--thumb-size);
+      height: var(--thumb-size);
+    }
+
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .button-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      font: inherit;
+      font-weight: 700;
+      min-height: var(--tap-min);
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 3px solid var(--text);
+      outline-offset: 2px;
+    }
+
+    .switch-btn[aria-checked="true"] {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    .switch-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1.5px solid currentColor;
+      font-size: 0.85em;
+      font-weight: 800;
+    }
+
+    .bottom-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 22px;
+      height: 15px;
+      border-radius: 3px;
+      display: inline-block;
+      flex-shrink: 0;
+      background: rgba(51, 65, 85, 0.62);
+      border: 2px solid var(--slate-stroke);
+    }
+
+    .swatch.estimated {
+      background: rgba(71, 85, 105, 0.55);
+      border-style: dashed;
+    }
+
+    .swatch.assumed {
+      background: rgba(100, 116, 139, 0.42);
+      border-style: dotted;
+    }
+
+    .leaflet-control-recentre {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+    }
+
+    .recentre-btn {
+      font: inherit;
+      font-size: var(--font-size);
+      font-weight: 700;
+      min-height: var(--tap-min);
+      padding: 6px 12px;
+      border: none;
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .recentre-btn:hover {
+      background: var(--surface-alt);
+    }
+
+    .status-msg {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-alt);
+      font-weight: 600;
+    }
+
+    .status-msg.error {
+      background: var(--error-bg);
+      color: var(--error-text);
+      border-color: var(--error-border);
+    }
+
+    .status-msg[hidden] {
+      display: none;
+    }
+
+    .route-panel {
+      border-top: 2px solid var(--border);
+      padding-top: 10px;
+      margin-top: 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .route-panel[hidden] {
+      display: none;
+    }
+
+    .route-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .route-prompt {
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .route-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+    }
+
+    .line-swatch {
+      width: 28px;
+      height: 0;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .line-swatch.shortest {
+      border-top: 4px dashed #1e293b;
+    }
+
+    .line-swatch.sunny {
+      border-top: 5px solid #d97706;
+    }
+
+    .route-card {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-alt);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .route-card[hidden] {
+      display: none;
+    }
+
+    .demo-banner {
+      background: #dc2626;
+      color: #ffffff;
+      border: 2px solid #7f1d1d;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .demo-banner[hidden] {
+      display: none;
+    }
+
+    .route-note {
+      background: var(--banner-bg);
+      color: var(--banner-text);
+      border: 1.5px solid var(--banner-border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-weight: 700;
+    }
+
+    .route-note[hidden] {
+      display: none;
+    }
+
+    .route-columns {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 420px) {
+      .route-columns {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .route-col {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .route-col.sunny-col {
+      border-color: #d97706;
+    }
+
+    .route-col-title {
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .route-metric {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    .route-pace-note {
+      margin: 0;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .route-pin {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .route-pin.start {
+      background: #0f766e;
+    }
+
+    .route-pin.end {
+      background: #b91c1c;
+    }
+
+    body.big-text .route-pin {
+      width: 36px;
+      height: 36px;
+      font-size: 18px;
+    }
+
+    @media (min-width: 720px) {
+      .controls-panel {
+        padding: 12px 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="model-banner" role="note">
+      Model sees buildings, not trees or awnings. Shadows are approximate. Winter model (21 Dec).
+    </header>
+
+    <main id="map" aria-label="Winter shadow map"></main>
+
+    <section class="controls-panel" aria-label="Time and display controls">
+      <div class="panel-inner">
+        <div class="top-row">
+          <div class="time-readout">
+            <label class="time-label" for="timeSlider">Time (IST):</label>
+            <span id="timeValue" class="time-value" aria-live="polite"></span>
+          </div>
+          <div id="sunBadge" class="sun-badge" hidden aria-live="polite"></div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-track-wrap">
+            <span id="sliderMinLabel" class="slider-bound"></span>
+            <input id="timeSlider" type="range" min="0" max="0" step="1" value="0" aria-label="Select time slot in IST">
+            <span id="sliderMaxLabel" class="slider-bound"></span>
+          </div>
+        </div>
+
+        <div class="actions-row">
+          <div class="button-group">
+            <button id="playPauseBtn" type="button" class="primary">Play day</button>
+            <button id="stopBtn" type="button" disabled>Stop</button>
+            <button id="routeModeBtn" type="button" class="switch-btn" role="switch" aria-checked="false">
+              <span>Route</span>
+              <span id="routeModeState" class="switch-pill">OFF</span>
+            </button>
+          </div>
+          <button id="bigTextBtn" type="button" class="switch-btn" role="switch" aria-checked="false">
+            <span>Big text mode</span>
+            <span id="bigTextState" class="switch-pill">OFF</span>
+          </button>
+        </div>
+
+        <div class="bottom-meta">
+          <div class="legend" aria-label="Map legend">
+            <span class="legend-item">
+              <span class="swatch" aria-hidden="true"></span>
+              <span>Measured / surveyed (slate-blue, solid outline)</span>
+            </span>
+            <span class="legend-item">
+              <span class="swatch estimated" aria-hidden="true"></span>
+              <span>Estimated (slate-blue, dashed outline)</span>
+            </span>
+            <span class="legend-item">
+              <span class="swatch assumed" aria-hidden="true"></span>
+              <span>Assumed (slate-blue, dotted outline)</span>
+            </span>
+          </div>
+          <div id="statusMsg" class="status-msg" role="status" aria-live="polite" hidden></div>
+        </div>
+
+        <div id="routePanel" class="route-panel" aria-label="Warmest path controls" hidden>
+          <div class="route-header-row">
+            <p id="routePrompt" class="route-prompt" aria-live="polite">Tap map to set Start (A)</p>
+            <button id="routeResetBtn" type="button">Reset</button>
+          </div>
+
+          <div class="slider-row">
+            <div class="top-row">
+              <label class="time-label" for="sunWeightSlider">How much do you want sun:</label>
+              <span id="sunWeightValue" class="sun-badge">2.5 (Balanced)</span>
+            </div>
+            <div class="slider-track-wrap">
+              <span class="slider-bound">0 (Shortest)</span>
+              <input id="sunWeightSlider" type="range" min="0" max="5" step="0.5" value="2.5" aria-label="How much do you want sun">
+              <span class="slider-bound">5 (Most sun)</span>
+            </div>
+          </div>
+
+          <div class="route-legend" aria-label="Route legend">
+            <span class="legend-item">
+              <span class="line-swatch shortest" aria-hidden="true"></span>
+              <span>Shortest path (dashed)</span>
+            </span>
+            <span class="legend-item">
+              <span class="line-swatch sunny" aria-hidden="true"></span>
+              <span>Sunniest path (solid amber)</span>
+            </span>
+          </div>
+
+          <div id="routeError" class="status-msg error" role="alert" aria-live="polite" hidden></div>
+
+          <div id="routeCard" class="route-card" hidden>
+            <div id="routeDemoBanner" class="demo-banner" hidden>DEMO DATA: API not connected. Do not use in the video.</div>
+            <div id="routeNote" class="route-note" hidden></div>
+            <div class="route-columns">
+              <div class="route-col">
+                <div class="route-col-title">
+                  <span class="line-swatch shortest" aria-hidden="true"></span>
+                  <span>Shortest</span>
+                </div>
+                <div id="shortestLen" class="route-metric"></div>
+                <div id="shortestMin" class="route-metric"></div>
+                <div id="shortestSun" class="route-metric"></div>
+              </div>
+              <div class="route-col sunny-col">
+                <div class="route-col-title">
+                  <span class="line-swatch sunny" aria-hidden="true"></span>
+                  <span>Sunniest</span>
+                </div>
+                <div id="sunnyLen" class="route-metric"></div>
+                <div id="sunnyMin" class="route-metric"></div>
+                <div id="sunnySun" class="route-metric"></div>
+              </div>
+            </div>
+            <p class="route-pace-note">Walking time assumes 1.1 m/s, an easy older-adult pace.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const API_BASE = "";
+
+    const START_MINUTES = 8 * 60;
+    const END_MINUTES = 16 * 60 + 30;
+    const STEP_MINUTES = 15;
+    const INITIAL_SLOT_LABEL = "09:00";
+    const PLAY_TOTAL_MS = 10000;
+
+    const SLOTS = [];
+    for (let mins = START_MINUTES; mins <= END_MINUTES; mins += STEP_MINUTES) {
+      const hh = String(Math.floor(mins / 60)).padStart(2, "0");
+      const mm = String(mins % 60).padStart(2, "0");
+      const label = `${hh}:${mm}`;
+      SLOTS.push({
+        label,
+        file: `shadows/shadows_${hh}${mm}.geojson`
+      });
+    }
+
+    const initialIndex = Math.max(0, SLOTS.findIndex((slot) => slot.label === INITIAL_SLOT_LABEL));
+
+    const map = L.map("map", { zoomControl: true });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    let shadowLayer = null;
+    let zoneBounds = null;
+    let currentIndex = initialIndex;
+    let activeLoadToken = 0;
+    let playTimer = null;
+    let isPlaying = false;
+    let isPaused = false;
+    let hasFittedZone = false;
+
+    const RecentreControl = L.Control.extend({
+      options: { position: "topright" },
+      onAdd() {
+        const container = L.DomUtil.create("div", "leaflet-control leaflet-control-recentre");
+        const btn = L.DomUtil.create("button", "recentre-btn", container);
+        btn.type = "button";
+        btn.textContent = "Recentre on zone";
+        btn.setAttribute("aria-label", "Recentre map on project zone");
+        L.DomEvent.disableClickPropagation(container);
+        L.DomEvent.disableScrollPropagation(container);
+        btn.addEventListener("click", () => {
+          if (zoneBounds && zoneBounds.isValid()) {
+            focusZoneBounds(zoneBounds);
+          } else {
+            selectSlot(initialIndex, { fitBounds: true });
+          }
+        });
+        return container;
+      }
+    });
+    new RecentreControl().addTo(map);
+
+    function focusZoneBounds(bounds) {
+      if (!bounds || !bounds.isValid()) return;
+      zoneBounds = bounds;
+      requestAnimationFrame(() => {
+        map.invalidateSize(false);
+        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 18, animate: false });
+        if (map.getZoom() < 15) {
+          map.setView(bounds.getCenter(), 17, { animate: false });
+        }
+      });
+    }
+
+    const shadowCache = new Map();
+    const inFlight = new Map();
+
+    const timeSlider = document.getElementById("timeSlider");
+    const timeValue = document.getElementById("timeValue");
+    const sliderMinLabel = document.getElementById("sliderMinLabel");
+    const sliderMaxLabel = document.getElementById("sliderMaxLabel");
+    const sunBadge = document.getElementById("sunBadge");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const bigTextBtn = document.getElementById("bigTextBtn");
+    const bigTextState = document.getElementById("bigTextState");
+    const statusMsg = document.getElementById("statusMsg");
+    const controlsPanel = document.querySelector(".controls-panel");
+    const mapEl = document.getElementById("map");
+    const routeModeBtn = document.getElementById("routeModeBtn");
+    const routeModeState = document.getElementById("routeModeState");
+    const routePanel = document.getElementById("routePanel");
+    const routePrompt = document.getElementById("routePrompt");
+    const routeResetBtn = document.getElementById("routeResetBtn");
+    const sunWeightSlider = document.getElementById("sunWeightSlider");
+    const sunWeightValue = document.getElementById("sunWeightValue");
+    const routeError = document.getElementById("routeError");
+    const routeCard = document.getElementById("routeCard");
+    const routeDemoBanner = document.getElementById("routeDemoBanner");
+    const routeNote = document.getElementById("routeNote");
+    const shortestLen = document.getElementById("shortestLen");
+    const shortestMin = document.getElementById("shortestMin");
+    const shortestSun = document.getElementById("shortestSun");
+    const sunnyLen = document.getElementById("sunnyLen");
+    const sunnyMin = document.getElementById("sunnyMin");
+    const sunnySun = document.getElementById("sunnySun");
+
+    const ROUTE_DEBOUNCE_MS = 400;
+    const SUN_DIFF_THRESHOLD = 3;
+
+    let isRouteMode = false;
+    let startPoint = null;
+    let endPoint = null;
+    let startMarker = null;
+    let endMarker = null;
+    let shortestLine = null;
+    let sunnyLine = null;
+    let routeDebounceTimer = null;
+    let routeAbortController = null;
+    let routeRequestToken = 0;
+    let lastComputedSlot = null;
+    let lastComputedWeight = null;
+
+    timeSlider.min = "0";
+    timeSlider.max = String(SLOTS.length - 1);
+    timeSlider.value = String(initialIndex);
+    sliderMinLabel.textContent = SLOTS[0].label;
+    sliderMaxLabel.textContent = SLOTS[SLOTS.length - 1].label;
+
+    function setStatus(message, isError) {
+      if (!message) {
+        statusMsg.hidden = true;
+        statusMsg.textContent = "";
+        statusMsg.classList.remove("error");
+        return;
+      }
+      statusMsg.textContent = message;
+      statusMsg.classList.toggle("error", Boolean(isError));
+      statusMsg.hidden = false;
+    }
+
+    function updateSunBadge(geojson) {
+      const features = Array.isArray(geojson && geojson.features) ? geojson.features : [];
+      const firstProps = features.find(
+        (f) => f && f.properties &&
+          typeof f.properties.elevation === "number" &&
+          typeof f.properties.azimuth === "number"
+      );
+
+      if (!firstProps) {
+        sunBadge.hidden = true;
+        sunBadge.textContent = "";
+        return;
+      }
+
+      const { elevation, azimuth } = firstProps.properties;
+      sunBadge.textContent = `Sun: ${elevation}° elev · ${azimuth}° az`;
+      sunBadge.hidden = false;
+    }
+
+    function styleShadowFeature(feature) {
+      const heightClass = feature && feature.properties ? feature.properties.height_class : "";
+      const highContrast = document.body.classList.contains("big-text");
+      if (heightClass === "assumed") {
+        return {
+          color: highContrast ? "#0f172a" : "#334155",
+          weight: 2,
+          opacity: highContrast ? 0.95 : 0.85,
+          dashArray: "2 5",
+          fillColor: "#64748b",
+          fillOpacity: highContrast ? 0.52 : 0.42
+        };
+      }
+      if (heightClass === "estimated") {
+        return {
+          color: highContrast ? "#0f172a" : "#334155",
+          weight: 2,
+          opacity: highContrast ? 0.95 : 0.88,
+          dashArray: "8 5",
+          fillColor: "#475569",
+          fillOpacity: highContrast ? 0.65 : 0.55
+        };
+      }
+      return {
+        color: highContrast ? "#0f172a" : "#334155",
+        weight: 2.2,
+        opacity: highContrast ? 0.98 : 0.92,
+        dashArray: null,
+        fillColor: "#334155",
+        fillOpacity: highContrast ? 0.75 : 0.62
+      };
+    }
+
+    function renderShadows(geojson, shouldFitBounds) {
+      if (shadowLayer) {
+        map.removeLayer(shadowLayer);
+        shadowLayer = null;
+      }
+
+      const features = Array.isArray(geojson && geojson.features) ? geojson.features : [];
+      shadowLayer = L.geoJSON(geojson, {
+        style: styleShadowFeature,
+        onEachFeature(feature, layer) {
+          const p = feature && feature.properties ? feature.properties : {};
+          const parts = [];
+          if (p.id) parts.push(`Building #${p.id}`);
+          if (typeof p.height_m === "number") parts.push(`Height: ${p.height_m} m`);
+          if (p.height_class) parts.push(`Class: ${p.height_class}`);
+          if (p.slot) parts.push(`Time: ${p.slot} IST`);
+          if (parts.length > 0) {
+            layer.bindPopup(parts.join("<br>"));
+          }
+        }
+      }).addTo(map);
+
+      if (shouldFitBounds) {
+        const bounds = shadowLayer.getBounds();
+        if (bounds.isValid()) {
+          hasFittedZone = true;
+          focusZoneBounds(bounds);
+        } else {
+          map.fitWorld();
+        }
+      }
+
+      updateSunBadge(geojson);
+
+      if (features.length === 0) {
+        setStatus("No shadow polygons available for this slot.", false);
+      } else {
+        setStatus("", false);
+      }
+    }
+
+    function fetchSlotData(file) {
+      if (shadowCache.has(file)) {
+        return Promise.resolve(shadowCache.get(file));
+      }
+      if (inFlight.has(file)) {
+        return inFlight.get(file);
+      }
+
+      const req = fetch(file)
+        .then((res) => {
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          return res.json();
+        })
+        .then((data) => {
+          shadowCache.set(file, data);
+          inFlight.delete(file);
+          return data;
+        })
+        .catch((err) => {
+          inFlight.delete(file);
+          throw err;
+        });
+
+      inFlight.set(file, req);
+      return req;
+    }
+
+    function preloadNeighbours(index) {
+      const offsets = isPlaying ? [1, 2, -1] : [-1, 1, -2, 2];
+      for (const offset of offsets) {
+        const target = index + offset;
+        if (target >= 0 && target < SLOTS.length) {
+          const slot = SLOTS[target];
+          if (!shadowCache.has(slot.file) && !inFlight.has(slot.file)) {
+            fetchSlotData(slot.file).catch(() => {});
+          }
+        }
+      }
+    }
+
+    async function selectSlot(index, options = {}) {
+      const clamped = Math.max(0, Math.min(SLOTS.length - 1, index));
+      currentIndex = clamped;
+      timeSlider.value = String(clamped);
+
+      const slot = SLOTS[clamped];
+      timeValue.textContent = `${slot.label} IST`;
+
+      const token = ++activeLoadToken;
+      const shouldFit = Boolean(options.fitBounds) && !hasFittedZone;
+
+      try {
+        const data = await fetchSlotData(slot.file);
+        if (token !== activeLoadToken) return;
+        renderShadows(data, shouldFit);
+        preloadNeighbours(clamped);
+      } catch (_err) {
+        if (token !== activeLoadToken) return;
+        if (shadowLayer) {
+          map.removeLayer(shadowLayer);
+          shadowLayer = null;
+        }
+        sunBadge.hidden = true;
+        sunBadge.textContent = "";
+        if (shouldFit && !hasFittedZone) {
+          map.fitWorld();
+        }
+        setStatus(`Could not load shadows for ${slot.label} IST.`, true);
+      }
+    }
+
+    function updatePlayControls() {
+      playPauseBtn.textContent = isPlaying ? "Pause" : "Play day";
+      stopBtn.disabled = !isPlaying && currentIndex === initialIndex;
+    }
+
+    function stopTimer() {
+      if (playTimer !== null) {
+        clearInterval(playTimer);
+        playTimer = null;
+      }
+      isPlaying = false;
+    }
+
+    function describeSunWeight(w) {
+      if (w === 0) return `${w} (Shortest only)`;
+      if (w < 2) return `${w} (Light sun)`;
+      if (w <= 3) return `${w} (Balanced)`;
+      if (w < 5) return `${w} (Strong sun)`;
+      return `${w} (Maximum sun)`;
+    }
+
+    sunWeightValue.textContent = describeSunWeight(Number(sunWeightSlider.value));
+
+    function setRouteError(message) {
+      if (!message) {
+        routeError.hidden = true;
+        routeError.textContent = "";
+        return;
+      }
+      routeError.textContent = message;
+      routeError.hidden = false;
+    }
+
+    function clearRouteLines() {
+      if (shortestLine) {
+        map.removeLayer(shortestLine);
+        shortestLine = null;
+      }
+      if (sunnyLine) {
+        map.removeLayer(sunnyLine);
+        sunnyLine = null;
+      }
+    }
+
+    function clearRouteResult() {
+      clearRouteLines();
+      routeCard.hidden = true;
+      routeDemoBanner.hidden = true;
+      routeNote.hidden = true;
+      routeNote.textContent = "";
+      setRouteError("");
+    }
+
+    function updateRoutePrompt() {
+      if (!startPoint) {
+        routePrompt.textContent = "Tap map to set Start (A)";
+      } else if (!endPoint) {
+        routePrompt.textContent = "Start (A) set. Tap map to set End (B)";
+      } else {
+        routePrompt.textContent = "Tap map to pick a new Start (A), or press Reset";
+      }
+    }
+
+    function createPinIcon(label, kind) {
+      return L.divIcon({
+        className: "",
+        html: `<div class="route-pin ${kind}">${label}</div>`,
+        iconSize: [36, 36],
+        iconAnchor: [18, 18]
+      });
+    }
+
+    function resetRoute() {
+      if (routeDebounceTimer !== null) {
+        clearTimeout(routeDebounceTimer);
+        routeDebounceTimer = null;
+      }
+      if (routeAbortController) {
+        routeAbortController.abort();
+        routeAbortController = null;
+      }
+      routeRequestToken++;
+      startPoint = null;
+      endPoint = null;
+      lastComputedSlot = null;
+      lastComputedWeight = null;
+      if (startMarker) {
+        map.removeLayer(startMarker);
+        startMarker = null;
+      }
+      if (endMarker) {
+        map.removeLayer(endMarker);
+        endMarker = null;
+      }
+      clearRouteResult();
+      updateRoutePrompt();
+    }
+
+    function coordsMatch(a, b) {
+      if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) {
+        if (!Array.isArray(a[i]) || !Array.isArray(b[i])) return false;
+        if (Math.abs(a[i][0] - b[i][0]) > 1e-6 || Math.abs(a[i][1] - b[i][1]) > 1e-6) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function formatFriendlyRouteError(rawMessage, kind) {
+      const msg = typeof rawMessage === "string" ? rawMessage.trim() : "";
+      const lower = msg.toLowerCase();
+      if (kind === "api_not_set") {
+        return "Route API is not configured yet.";
+      }
+      if (kind === "network") {
+        return "Could not reach the route server. Please check your connection and try again.";
+      }
+      if (lower.includes("40") || lower.includes("street") || lower.includes("road") || lower.includes("snap")) {
+        return msg || "One of your points is more than 40 m from a mapped street. Tap closer to a path or road.";
+      }
+      if (lower.includes("no route") || lower.includes("not found") || lower.includes("unreachable")) {
+        return msg || "No walking route could be found between Start (A) and End (B).";
+      }
+      if (msg) {
+        return msg;
+      }
+      return "The route server could not calculate a path. Please try again.";
+    }
+
+    // MOCK DATA: remove before demo
+    function buildMockRouteResponse(from, to, w) {
+      const midLat = (from[0] + to[0]) / 2;
+      const midLon = (from[1] + to[1]) / 2;
+      const dLat = to[0] - from[0];
+      const dLon = to[1] - from[1];
+      const ctrlLat = midLat - dLon * 0.35;
+      const ctrlLon = midLon + dLat * 0.35;
+      const samePath = w === 0;
+      const curvedCoords = [];
+      const steps = 6;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const omt = 1 - t;
+        curvedCoords.push([
+          omt * omt * from[0] + 2 * omt * t * ctrlLat + t * t * to[0],
+          omt * omt * from[1] + 2 * omt * t * ctrlLon + t * t * to[1]
+        ]);
+      }
+      return {
+        shortest: {
+          coords: [from, to],
+          len_m: 999,
+          sun_pct: 0,
+          minutes: 99
+        },
+        sunny: {
+          coords: samePath ? [from, to] : curvedCoords,
+          len_m: samePath ? 999 : 1111,
+          sun_pct: samePath ? 0 : 99,
+          minutes: samePath ? 99 : 111
+        },
+        note: ""
+      };
+    }
+
+    function renderRouteResult(data, isMock) {
+      clearRouteLines();
+      if (!data || !data.shortest || !data.sunny) {
+        routeCard.hidden = true;
+        setRouteError(formatFriendlyRouteError("No route found", "not_found"));
+        return;
+      }
+
+      const shortest = data.shortest;
+      const sunny = data.sunny;
+      const shortestCoords = Array.isArray(shortest.coords) ? shortest.coords : [];
+      const sunnyCoords = Array.isArray(sunny.coords) ? sunny.coords : [];
+
+      if (shortestCoords.length < 2 && sunnyCoords.length < 2) {
+        routeCard.hidden = true;
+        setRouteError(formatFriendlyRouteError("No route found", "not_found"));
+        return;
+      }
+
+      if (sunnyCoords.length >= 2) {
+        sunnyLine = L.polyline(sunnyCoords, {
+          color: "#d97706",
+          weight: 6,
+          opacity: 0.92
+        }).addTo(map);
+      }
+
+      if (shortestCoords.length >= 2) {
+        shortestLine = L.polyline(shortestCoords, {
+          color: "#1e293b",
+          weight: 4,
+          opacity: 0.95,
+          dashArray: "8 8"
+        }).addTo(map);
+      }
+
+      shortestLen.textContent = `Length: ${Math.round(Number(shortest.len_m))} m`;
+      shortestMin.textContent = `Walk: ${shortest.minutes} min`;
+      shortestSun.textContent = `Direct sun: ${shortest.sun_pct}%`;
+
+      sunnyLen.textContent = `Length: ${Math.round(Number(sunny.len_m))} m`;
+      sunnyMin.textContent = `Walk: ${sunny.minutes} min`;
+      sunnySun.textContent = `Direct sun: ${sunny.sun_pct}%`;
+
+      routeDemoBanner.hidden = !isMock;
+
+      const apiNote = typeof data.note === "string" ? data.note.trim() : "";
+      const nearlySame = coordsMatch(shortestCoords, sunnyCoords) ||
+        Math.abs(Number(sunny.sun_pct) - Number(shortest.sun_pct)) <= SUN_DIFF_THRESHOLD;
+
+      if (apiNote) {
+        routeNote.textContent = apiNote;
+        routeNote.hidden = false;
+      } else if (nearlySame) {
+        routeNote.textContent = "The shortest route is already the sunniest.";
+        routeNote.hidden = false;
+      } else {
+        routeNote.textContent = "";
+        routeNote.hidden = true;
+      }
+
+      setRouteError("");
+      routeCard.hidden = false;
+      requestAnimationFrame(() => map.invalidateSize());
+    }
+
+    async function calculateRoute() {
+      if (!startPoint || !endPoint) return;
+
+      const slotLabel = SLOTS[currentIndex].label;
+      const wVal = Number(sunWeightSlider.value);
+      lastComputedSlot = slotLabel;
+      lastComputedWeight = wVal;
+
+      const from = [startPoint.lat, startPoint.lng];
+      const to = [endPoint.lat, endPoint.lng];
+
+      const apiBase = API_BASE.trim().replace(/\/+$/, "");
+      if (!apiBase) {
+        // MOCK DATA: remove before demo
+        const mockData = buildMockRouteResponse(from, to, wVal);
+        renderRouteResult(mockData, true);
+        return;
+      }
+
+      if (routeAbortController) {
+        routeAbortController.abort();
+      }
+      routeAbortController = new AbortController();
+      const token = ++routeRequestToken;
+
+      try {
+        const res = await fetch(`${apiBase}/route`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ from, to, slot: slotLabel, w: wVal }),
+          signal: routeAbortController.signal
+        });
+
+        let payload = null;
+        try {
+          payload = await res.json();
+        } catch (_parseErr) {
+          payload = null;
+        }
+
+        if (token !== routeRequestToken) return;
+
+        if (!res.ok) {
+          const errText = payload && payload.error ? payload.error : `Server error (HTTP ${res.status})`;
+          clearRouteLines();
+          routeCard.hidden = true;
+          setRouteError(formatFriendlyRouteError(errText, "server"));
+          return;
+        }
+
+        if (payload && payload.error) {
+          clearRouteLines();
+          routeCard.hidden = true;
+          setRouteError(formatFriendlyRouteError(payload.error, "api"));
+          return;
+        }
+
+        renderRouteResult(payload, false);
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        if (token !== routeRequestToken) return;
+        clearRouteLines();
+        routeCard.hidden = true;
+        setRouteError(formatFriendlyRouteError("", "network"));
+      }
+    }
+
+    function scheduleRouteRecalc() {
+      if (!startPoint || !endPoint) return;
+      if (routeDebounceTimer !== null) {
+        clearTimeout(routeDebounceTimer);
+      }
+      routeDebounceTimer = setTimeout(() => {
+        routeDebounceTimer = null;
+        calculateRoute();
+      }, ROUTE_DEBOUNCE_MS);
+    }
+
+    function maybeRecalcAfterPlayStop() {
+      if (!startPoint || !endPoint) return;
+      const slotLabel = SLOTS[currentIndex].label;
+      const wVal = Number(sunWeightSlider.value);
+      if (slotLabel !== lastComputedSlot || wVal !== lastComputedWeight) {
+        calculateRoute();
+      }
+    }
+
+    function pausePlayback() {
+      stopTimer();
+      isPaused = true;
+      updatePlayControls();
+      maybeRecalcAfterPlayStop();
+    }
+
+    function stopPlayback() {
+      stopTimer();
+      isPaused = false;
+      selectSlot(initialIndex);
+      updatePlayControls();
+      maybeRecalcAfterPlayStop();
+    }
+
+    function startPlayback() {
+      if (isPlaying) {
+        pausePlayback();
+        return;
+      }
+
+      if (!isPaused || currentIndex >= SLOTS.length - 1) {
+        selectSlot(0);
+      }
+
+      isPlaying = true;
+      isPaused = false;
+      updatePlayControls();
+
+      const intervalMs = Math.max(80, Math.round(PLAY_TOTAL_MS / Math.max(1, SLOTS.length - 1)));
+      playTimer = setInterval(() => {
+        if (currentIndex >= SLOTS.length - 1) {
+          stopTimer();
+          isPaused = false;
+          updatePlayControls();
+          maybeRecalcAfterPlayStop();
+          return;
+        }
+        selectSlot(currentIndex + 1);
+      }, intervalMs);
+    }
+
+    timeSlider.addEventListener("input", () => {
+      if (isPlaying) {
+        stopTimer();
+      }
+      isPaused = false;
+      const idx = Number(timeSlider.value);
+      selectSlot(idx);
+      updatePlayControls();
+      scheduleRouteRecalc();
+    });
+
+    sunWeightSlider.addEventListener("input", () => {
+      sunWeightValue.textContent = describeSunWeight(Number(sunWeightSlider.value));
+      scheduleRouteRecalc();
+    });
+
+    routeModeBtn.addEventListener("click", () => {
+      isRouteMode = !isRouteMode;
+      routeModeBtn.setAttribute("aria-checked", String(isRouteMode));
+      routeModeState.textContent = isRouteMode ? "ON" : "OFF";
+      routePanel.hidden = !isRouteMode;
+      controlsPanel.classList.toggle("has-route-panel", isRouteMode);
+      mapEl.classList.toggle("route-picking", isRouteMode);
+      if (!isRouteMode) {
+        resetRoute();
+      } else {
+        updateRoutePrompt();
+      }
+      requestAnimationFrame(() => map.invalidateSize());
+    });
+
+    routeResetBtn.addEventListener("click", () => {
+      resetRoute();
+      requestAnimationFrame(() => map.invalidateSize());
+    });
+
+    map.on("click", (e) => {
+      if (!isRouteMode) return;
+      if (!startPoint || (startPoint && endPoint)) {
+        resetRoute();
+        startPoint = e.latlng;
+        startMarker = L.marker(startPoint, {
+          icon: createPinIcon("A", "start"),
+          title: "Start (A)"
+        }).addTo(map);
+        updateRoutePrompt();
+      } else {
+        endPoint = e.latlng;
+        endMarker = L.marker(endPoint, {
+          icon: createPinIcon("B", "end"),
+          title: "End (B)"
+        }).addTo(map);
+        updateRoutePrompt();
+        calculateRoute();
+      }
+    });
+
+    playPauseBtn.addEventListener("click", startPlayback);
+    stopBtn.addEventListener("click", stopPlayback);
+
+    bigTextBtn.addEventListener("click", () => {
+      const enabled = document.body.classList.toggle("big-text");
+      bigTextBtn.setAttribute("aria-checked", String(enabled));
+      bigTextState.textContent = enabled ? "ON" : "OFF";
+      if (shadowLayer) {
+        shadowLayer.setStyle(styleShadowFeature);
+      }
+      requestAnimationFrame(() => map.invalidateSize());
+    });
+
+    updatePlayControls();
+    selectSlot(initialIndex, { fitBounds: true });
+  </script>
+</body>
+</html>
