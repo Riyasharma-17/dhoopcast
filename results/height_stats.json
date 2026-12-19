@@ -1,16 +1,16 @@
 {
   "zone": "amrita_amaravati",
-  "total_buildings": 6,
+  "total_buildings": 58,
   "counts": {
     "measured": 0,
     "surveyed": 0,
-    "estimated": 4,
-    "assumed": 2
+    "estimated": 5,
+    "assumed": 53
   },
   "percentages": {
     "measured": 0.0,
     "surveyed": 0.0,
-    "estimated": 66.7,
-    "assumed": 33.3
+    "estimated": 8.6,
+    "assumed": 91.4
   }
 }
