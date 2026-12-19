@@ -1,0 +1,31 @@
+id,lat,lon,time,observed,note
+P01,16.456611,80.537046,11:39,shade,Hostel building entrance and paved courtyard
+P02,16.456575,80.537131,11:40,shade,Perimeter wall along paved walkway lined with trees
+P03,16.456828,80.53749,11:41,sun,"Walkway beside boundary wall, saplings, and hostel building"
+P04,16.457291,80.537057,11:43,sun,Boundary wall corner near campus road and green bin
+P05,16.457292,80.53706,11:43,sun,Girls Hostel sign with pink bougainvillea and road ahead
+P06,16.457292,80.53706,11:53,shade,Under metal shed roof looking toward building and trees
+P07,16.458677,80.536676,12:10,sun,Red corrugated shelter and open grassy plot with saplings
+P08,16.458802,80.536813,12:10,sun,Wide unpaved open ground facing hostel buildings
+P09,16.459043,80.536937,12:11,sun,Curved dirt road bordered by trees and open field
+P10,16.459092,80.536925,12:11,sun,Young trees and shrubs with campus buildings behind
+P11,16.459057,80.536618,12:12,sun,Wide paved road toward entrance gate with auto-rickshaw
+P12,16.45914,80.536564,12:13,sun,Vine-covered fence with white flowering shrubs and trees
+P13,16.459078,80.536035,12:14,shade,Main entrance gate and security booth with parked truck
+P14,16.459044,80.535798,12:15,sun,Main academic building under construction with tower crane
+P15,16.459031,80.535829,12:15,sun,"Wide paved walkway with trees, lampposts, and distant buildings"
+P16,16.458404,80.535658,12:18,sun,Gravel pathway leading toward academic building and courtyard
+P17,16.457982,80.535575,12:19,sun,Curved paved ramp near building facade under scaffolding
+P18,16.457895,80.535576,12:19,sun,Paved plaza with palm trees beside brick-and-glass building
+P19,16.45761,80.535591,12:20,sun,Paved sidewalk corner with streetlights and hostel buildings
+P20,16.45746,80.535595,12:20,sun,Straight asphalt campus road with high-mast light
+P21,16.457453,80.535553,12:21,sun,Wide paved walkway along red-brick academic building
+P22,16.457374,80.535568,12:21,shade,Paved parking/plaza area beside trees and white car
+P23,16.457258,80.535674,12:21,shade,Unpaved area with tall pole and motorbikes parked under tree
+P24,16.457107,80.535796,12:22,shade,Delivery trucks unloading water and supplies at building dock
+P25,16.45693,80.535865,13:06,sun,Curved asphalt road with trees and red campus building
+P26,16.45665,80.536224,13:07,sun,Straight road between boundary walls and hostel buildings
+P27,16.456621,80.536252,13:07,sun,Directional signboard near hostel building and curved road
+P28,16.456466,80.536168,13:08,sun,Curved road bordered by greenery with distant hostel tower
+P29,16.457116,80.536501,13:34,sun,Elevated view from hostel overlooking pond and green fields
+P30,16.456992,80.536713,13:38,sun,"Elevated view of open land, banana trees, and small red-roofed house"

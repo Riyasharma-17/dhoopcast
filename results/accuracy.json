@@ -1,0 +1,68 @@
+{
+  "zone": "amrita_amaravati",
+  "date": "2026-12-19",
+  "total_evaluated": 30,
+  "correct_overall": 23,
+  "accuracy_overall_pct": 76.7,
+  "total_excluding_trees": 18,
+  "correct_excluding_trees": 15,
+  "accuracy_excluding_trees_pct": 83.3,
+  "failures": [
+    {
+      "id": "P01",
+      "time": "11:39",
+      "slot_used": "11:45",
+      "observed": "shade",
+      "predicted": "sun",
+      "note": "Hostel building entrance and paved courtyard"
+    },
+    {
+      "id": "P02",
+      "time": "11:40",
+      "slot_used": "11:45",
+      "observed": "shade",
+      "predicted": "sun",
+      "note": "Perimeter wall along paved walkway lined with trees"
+    },
+    {
+      "id": "P06",
+      "time": "11:53",
+      "slot_used": "12:00",
+      "observed": "shade",
+      "predicted": "sun",
+      "note": "Under metal shed roof looking toward building and trees"
+    },
+    {
+      "id": "P13",
+      "time": "12:14",
+      "slot_used": "12:15",
+      "observed": "shade",
+      "predicted": "sun",
+      "note": "Main entrance gate and security booth with parked truck"
+    },
+    {
+      "id": "P22",
+      "time": "12:21",
+      "slot_used": "12:15",
+      "observed": "shade",
+      "predicted": "sun",
+      "note": "Paved parking/plaza area beside trees and white car"
+    },
+    {
+      "id": "P23",
+      "time": "12:21",
+      "slot_used": "12:15",
+      "observed": "shade",
+      "predicted": "sun",
+      "note": "Unpaved area with tall pole and motorbikes parked under tree"
+    },
+    {
+      "id": "P24",
+      "time": "12:22",
+      "slot_used": "12:15",
+      "observed": "shade",
+      "predicted": "sun",
+      "note": "Delivery trucks unloading water and supplies at building dock"
+    }
+  ]
+}
