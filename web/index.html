@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DhoopCast — Winter Sun &amp; Building Shadows</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='10' fill='%23f59e0b'/%3E%3Cpath d='M16 6a10 10 0 0 1 0 20z' fill='%23334155'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
     :root {
@@ -25,8 +26,8 @@
       --error-border: #dc2626;
       --font-size: 14px;
       --time-size: 18px;
-      --tap-min: 40px;
-      --thumb-size: 22px;
+      --tap-min: 44px;
+      --thumb-size: 24px;
     }
 
     body.big-text {
@@ -56,6 +57,8 @@
 
     html, body {
       height: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
       margin: 0;
       padding: 0;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
@@ -70,6 +73,7 @@
       height: 100vh;
       height: 100dvh;
       width: 100%;
+      max-width: 100%;
       overflow: hidden;
     }
 
@@ -82,11 +86,12 @@
       line-height: 1.3;
       text-align: center;
       flex-shrink: 0;
+      overflow-wrap: anywhere;
     }
 
     #map {
-      flex: 1 1 auto;
-      min-height: 180px;
+      flex: 1 1 42%;
+      min-height: 40dvh;
       width: 100%;
     }
 
@@ -94,29 +99,77 @@
       cursor: crosshair;
     }
 
+    #map.route-picking .leaflet-overlay-pane svg path {
+      pointer-events: none;
+    }
+
+    .leaflet-control-zoom a {
+      width: var(--tap-min) !important;
+      height: var(--tap-min) !important;
+      line-height: var(--tap-min) !important;
+    }
+
+    .leaflet-control-attribution {
+      max-width: calc(100vw - 16px);
+      white-space: normal;
+    }
+
     .controls-panel {
       background: var(--surface);
       border-top: 2px solid var(--border);
       padding: 10px 12px;
-      flex-shrink: 0;
+      flex-shrink: 1;
       max-height: 48dvh;
       overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
 
     .controls-panel.has-route-panel {
-      max-height: 54dvh;
+      max-height: 50dvh;
     }
 
     .panel-inner {
       width: 100%;
       max-width: 960px;
+      min-width: 0;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
       gap: 8px;
+    }
+
+    .loading-msg {
+      margin: 0;
+      padding: 8px 4px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .loading-msg[hidden] {
+      display: none;
+    }
+
+    .card-body[hidden] {
+      display: none;
+    }
+
+    .card-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .route-note,
+    .route-metric,
+    .route-pace-note,
+    .status-msg,
+    .legend-item,
+    .spot-windows li {
+      overflow-wrap: anywhere;
     }
 
     .top-row {
@@ -670,16 +723,16 @@
           <div class="button-group">
             <button id="playPauseBtn" type="button" class="primary">Play day</button>
             <button id="stopBtn" type="button" disabled>Stop</button>
-            <button id="routeModeBtn" type="button" class="switch-btn" role="switch" aria-checked="false">
+            <button id="routeModeBtn" type="button" class="switch-btn" role="switch" aria-checked="false" aria-label="Route mode">
               <span>Route</span>
               <span id="routeModeState" class="switch-pill">OFF</span>
             </button>
-            <button id="spotModeBtn" type="button" class="switch-btn" role="switch" aria-checked="false">
+            <button id="spotModeBtn" type="button" class="switch-btn" role="switch" aria-checked="false" aria-label="Spot mode">
               <span>Spot</span>
               <span id="spotModeState" class="switch-pill">OFF</span>
             </button>
           </div>
-          <button id="bigTextBtn" type="button" class="switch-btn" role="switch" aria-checked="false">
+          <button id="bigTextBtn" type="button" class="switch-btn" role="switch" aria-checked="false" aria-label="Big text mode">
             <span>Big text mode</span>
             <span id="bigTextState" class="switch-pill">OFF</span>
           </button>
@@ -735,30 +788,33 @@
           <div id="routeError" class="status-msg error" role="alert" aria-live="polite" hidden></div>
 
           <div id="routeCard" class="route-card" hidden>
-            <div id="routeDemoBanner" class="demo-banner" hidden>DEMO DATA: API not connected. Do not use in the video.</div>
-            <div class="route-columns">
-              <div class="route-col">
-                <div class="route-col-title">
-                  <span class="line-swatch shortest" aria-hidden="true"></span>
-                  <span>Shortest</span>
+            <p id="routeLoading" class="loading-msg" role="status" aria-live="polite" hidden>Loading...</p>
+            <div id="routeCardBody" class="card-body" hidden>
+              <div id="routeDemoBanner" class="demo-banner" hidden>DEMO DATA: API not connected. Do not use in the video.</div>
+              <div class="route-columns">
+                <div class="route-col">
+                  <div class="route-col-title">
+                    <span class="line-swatch shortest" aria-hidden="true"></span>
+                    <span>Shortest</span>
+                  </div>
+                  <div id="shortestLen" class="route-metric"></div>
+                  <div id="shortestMin" class="route-metric"></div>
+                  <div id="shortestSun" class="route-metric"></div>
                 </div>
-                <div id="shortestLen" class="route-metric"></div>
-                <div id="shortestMin" class="route-metric"></div>
-                <div id="shortestSun" class="route-metric"></div>
-              </div>
-              <div class="route-col sunny-col">
-                <div class="route-col-title">
-                  <span class="line-swatch sunny" aria-hidden="true"></span>
-                  <span>Sunniest</span>
+                <div class="route-col sunny-col">
+                  <div class="route-col-title">
+                    <span class="line-swatch sunny" aria-hidden="true"></span>
+                    <span>Sunniest</span>
+                  </div>
+                  <div id="sunnyLen" class="route-metric"></div>
+                  <div id="sunnyMin" class="route-metric"></div>
+                  <div id="sunnySun" class="route-metric"></div>
                 </div>
-                <div id="sunnyLen" class="route-metric"></div>
-                <div id="sunnyMin" class="route-metric"></div>
-                <div id="sunnySun" class="route-metric"></div>
               </div>
+              <p id="routeSnapNote" class="route-pace-note" hidden></p>
+              <div id="routeNote" class="route-note" hidden></div>
+              <p class="route-pace-note">Walking time assumes 1.1 m/s, an easy older-adult pace.</p>
             </div>
-            <p id="routeSnapNote" class="route-pace-note" hidden></p>
-            <div id="routeNote" class="route-note" hidden></div>
-            <p class="route-pace-note">Walking time assumes 1.1 m/s, an easy older-adult pace.</p>
           </div>
         </div>
 
@@ -771,30 +827,33 @@
           <div id="spotError" class="status-msg error" role="alert" aria-live="polite" hidden></div>
 
           <div id="spotCard" class="spot-card" hidden>
-            <div id="spotDemoBanner" class="demo-banner" hidden>DEMO DATA: API not connected. Do not use in the video.</div>
-            <div class="spot-card-header">
-              <h2 class="spot-card-title">Direct sun at this spot today</h2>
-              <button id="spotSpeakBtn" type="button" hidden>Read aloud</button>
-            </div>
-
-            <ul id="spotWindowsList" class="spot-windows" hidden></ul>
-            <p id="spotEmptyMsg" class="spot-empty" hidden>No direct sun predicted at this spot today.</p>
-
-            <div class="spot-meta">
-              <span id="spotFirstSun" class="sun-badge" hidden></span>
-              <span id="spotConfidence" class="sun-badge" hidden></span>
-            </div>
-            <div id="spotNote" class="route-note" hidden></div>
-
-            <form id="spotAlertForm" class="spot-alert-box" novalidate>
-              <label class="time-label" for="spotEmailInput">Alert me 15 minutes before the first sun</label>
-              <div class="spot-form-row">
-                <input id="spotEmailInput" class="spot-email-input" type="email" autocomplete="email" inputmode="email" placeholder="name@example.com" aria-label="Email for first sun alert">
-                <button id="spotAlertBtn" type="submit" class="primary">Send alert link</button>
+            <p id="spotLoading" class="loading-msg" role="status" aria-live="polite" hidden>Loading...</p>
+            <div id="spotCardBody" class="card-body" hidden>
+              <div id="spotDemoBanner" class="demo-banner" hidden>DEMO DATA: API not connected. Do not use in the video.</div>
+              <div class="spot-card-header">
+                <h2 class="spot-card-title">Direct sun at this spot today</h2>
+                <button id="spotSpeakBtn" type="button" hidden>Read aloud</button>
               </div>
-              <p class="spot-privacy-note">Your email is used only to send this alert.</p>
-              <div id="spotAlertFeedback" class="status-msg" role="status" aria-live="polite" hidden></div>
-            </form>
+
+              <ul id="spotWindowsList" class="spot-windows" hidden></ul>
+              <p id="spotEmptyMsg" class="spot-empty" hidden>No direct sun predicted at this spot today.</p>
+
+              <div class="spot-meta">
+                <span id="spotFirstSun" class="sun-badge" hidden></span>
+                <span id="spotConfidence" class="sun-badge" hidden></span>
+              </div>
+              <div id="spotNote" class="route-note" hidden></div>
+
+              <form id="spotAlertForm" class="spot-alert-box" novalidate>
+                <label class="time-label" for="spotEmailInput">Alert me 15 minutes before the first sun</label>
+                <div class="spot-form-row">
+                  <input id="spotEmailInput" class="spot-email-input" type="email" autocomplete="email" inputmode="email" placeholder="name@example.com" aria-label="Email for first sun alert">
+                  <button id="spotAlertBtn" type="submit" class="primary">Send alert link</button>
+                </div>
+                <p class="spot-privacy-note">Your email is used only to send this alert.</p>
+                <div id="spotAlertFeedback" class="status-msg" role="status" aria-live="polite" hidden></div>
+              </form>
+            </div>
           </div>
         </div>
       </div>
@@ -804,6 +863,8 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const API_BASE = "https://qzz9pykqsk.execute-api.ap-south-1.amazonaws.com/default";
+    const SHADOWS_REMOTE_BASE = "https://dhoopcast-data-q8x4p2.s3.ap-south-1.amazonaws.com/shadows/";
+    const SHADOWS_LOCAL_BASE = "shadows/";
     const REQUEST_TIMEOUT_MS = 15000;
 
     const START_MINUTES = 8 * 60;
@@ -819,7 +880,7 @@
       const label = `${hh}:${mm}`;
       SLOTS.push({
         label,
-        file: `shadows/shadows_${hh}${mm}.geojson`
+        file: `shadows_${hh}${mm}.geojson`
       });
     }
 
@@ -898,6 +959,8 @@
     const sunWeightValue = document.getElementById("sunWeightValue");
     const routeError = document.getElementById("routeError");
     const routeCard = document.getElementById("routeCard");
+    const routeLoading = document.getElementById("routeLoading");
+    const routeCardBody = document.getElementById("routeCardBody");
     const routeDemoBanner = document.getElementById("routeDemoBanner");
     const routeSnapNote = document.getElementById("routeSnapNote");
     const routeNote = document.getElementById("routeNote");
@@ -914,6 +977,8 @@
     const spotClearBtn = document.getElementById("spotClearBtn");
     const spotError = document.getElementById("spotError");
     const spotCard = document.getElementById("spotCard");
+    const spotLoading = document.getElementById("spotLoading");
+    const spotCardBody = document.getElementById("spotCardBody");
     const spotDemoBanner = document.getElementById("spotDemoBanner");
     const spotSpeakBtn = document.getElementById("spotSpeakBtn");
     const spotWindowsList = document.getElementById("spotWindowsList");
@@ -967,6 +1032,10 @@
     timeSlider.min = "0";
     timeSlider.max = String(SLOTS.length - 1);
     timeSlider.value = String(initialIndex);
+    timeSlider.setAttribute("aria-valuemin", "0");
+    timeSlider.setAttribute("aria-valuemax", String(SLOTS.length - 1));
+    timeSlider.setAttribute("aria-valuenow", String(initialIndex));
+    timeSlider.setAttribute("aria-valuetext", `${SLOTS[initialIndex].label} IST`);
     sliderMinLabel.textContent = SLOTS[0].label;
     sliderMaxLabel.textContent = SLOTS[SLOTS.length - 1].label;
 
@@ -1075,6 +1144,19 @@
       }
     }
 
+    const isLocalHost = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+    const SHADOW_SOURCES = isLocalHost
+      ? [SHADOWS_LOCAL_BASE, SHADOWS_REMOTE_BASE]
+      : [SHADOWS_REMOTE_BASE, SHADOWS_LOCAL_BASE];
+
+    async function fetchShadowFromBase(base, file) {
+      const { res, payload } = await fetchJsonWithTimeout(`${base}${file}`, {});
+      if (!res.ok || !payload || typeof payload !== "object") {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      return payload;
+    }
+
     function fetchSlotData(file) {
       if (shadowCache.has(file)) {
         return Promise.resolve(shadowCache.get(file));
@@ -1083,19 +1165,19 @@
         return inFlight.get(file);
       }
 
-      const req = fetchJsonWithTimeout(file, {})
-        .then(({ res, payload }) => {
-          if (!res.ok || !payload) {
-            throw new Error(`HTTP ${res.status}`);
-          }
-          shadowCache.set(file, payload);
-          inFlight.delete(file);
-          return payload;
-        })
-        .catch((err) => {
-          inFlight.delete(file);
-          throw err;
-        });
+      const req = (async () => {
+        try {
+          const data = await fetchShadowFromBase(SHADOW_SOURCES[0], file);
+          shadowCache.set(file, data);
+          return data;
+        } catch (_firstErr) {
+          const fallbackData = await fetchShadowFromBase(SHADOW_SOURCES[1], file);
+          shadowCache.set(file, fallbackData);
+          return fallbackData;
+        }
+      })().finally(() => {
+        inFlight.delete(file);
+      });
 
       inFlight.set(file, req);
       return req;
@@ -1121,6 +1203,8 @@
 
       const slot = SLOTS[clamped];
       timeValue.textContent = `${slot.label} IST`;
+      timeSlider.setAttribute("aria-valuenow", String(clamped));
+      timeSlider.setAttribute("aria-valuetext", `${slot.label} IST`);
 
       const token = ++activeLoadToken;
       const shouldFit = Boolean(options.fitBounds) && !hasFittedZone;
@@ -1169,7 +1253,10 @@
       return `${w} (Maximum sun)`;
     }
 
-    sunWeightValue.textContent = describeSunWeight(Number(sunWeightSlider.value));
+    const initialWeightText = describeSunWeight(Number(sunWeightSlider.value));
+    sunWeightValue.textContent = initialWeightText;
+    sunWeightSlider.setAttribute("aria-valuenow", sunWeightSlider.value);
+    sunWeightSlider.setAttribute("aria-valuetext", initialWeightText);
 
     function setRouteError(message) {
       if (!message) {
@@ -1195,6 +1282,8 @@
     function clearRouteResult() {
       clearRouteLines();
       routeCard.hidden = true;
+      routeLoading.hidden = true;
+      routeCardBody.hidden = true;
       routeDemoBanner.hidden = true;
       routeSnapNote.hidden = true;
       routeSnapNote.textContent = "";
@@ -1448,6 +1537,8 @@
       }
 
       setRouteError("");
+      routeLoading.hidden = true;
+      routeCardBody.hidden = false;
       routeCard.hidden = false;
       requestAnimationFrame(() => map.invalidateSize());
     }
@@ -1478,6 +1569,9 @@
 
       routePrompt.textContent = "Calculating route...";
       setRouteError("");
+      routeCardBody.hidden = true;
+      routeLoading.hidden = false;
+      routeCard.hidden = false;
 
       try {
         const { res, payload } = await fetchJsonWithTimeout(
@@ -1495,6 +1589,7 @@
         if (!res.ok) {
           const errText = payload && payload.error ? payload.error : `Server error (HTTP ${res.status})`;
           clearRouteLines();
+          routeLoading.hidden = true;
           routeCard.hidden = true;
           setRouteError(formatFriendlyRouteError(errText, "server"));
           return;
@@ -1502,6 +1597,7 @@
 
         if (payload && payload.error) {
           clearRouteLines();
+          routeLoading.hidden = true;
           routeCard.hidden = true;
           setRouteError(formatFriendlyRouteError(payload.error, "api"));
           return;
@@ -1512,6 +1608,7 @@
         if (err && err.name === "AbortError") return;
         if (token !== routeRequestToken) return;
         clearRouteLines();
+        routeLoading.hidden = true;
         routeCard.hidden = true;
         if (err && (err.isTimeout || err.isNetwork)) {
           setRouteError(err.message);
@@ -1520,6 +1617,7 @@
         }
       } finally {
         if (token === routeRequestToken) {
+          routeLoading.hidden = true;
           updateRoutePrompt();
         }
       }
@@ -1599,7 +1697,10 @@
     });
 
     sunWeightSlider.addEventListener("input", () => {
-      sunWeightValue.textContent = describeSunWeight(Number(sunWeightSlider.value));
+      const weightText = describeSunWeight(Number(sunWeightSlider.value));
+      sunWeightValue.textContent = weightText;
+      sunWeightSlider.setAttribute("aria-valuenow", sunWeightSlider.value);
+      sunWeightSlider.setAttribute("aria-valuetext", weightText);
       scheduleRouteRecalc();
     });
 
@@ -1682,6 +1783,8 @@
         spotMarker = null;
       }
       spotCard.hidden = true;
+      spotLoading.hidden = true;
+      spotCardBody.hidden = true;
       spotDemoBanner.hidden = true;
       spotSpeakBtn.hidden = true;
       spotWindowsList.innerHTML = "";
@@ -1789,6 +1892,8 @@
       stopSpeech();
       setSpotAlertFeedback("", false);
       setSpotError("");
+      spotLoading.hidden = true;
+      spotCardBody.hidden = false;
       spotCard.hidden = false;
       spotPrompt.textContent = "Tap anywhere else on the map to check another spot";
       requestAnimationFrame(() => map.invalidateSize());
@@ -1817,6 +1922,9 @@
 
       spotPrompt.textContent = "Checking direct sun at this spot...";
       setSpotError("");
+      spotCardBody.hidden = true;
+      spotLoading.hidden = false;
+      spotCard.hidden = false;
 
       try {
         const url = `${API_BASE}/spot?lat=${encodeURIComponent(latlng.lat)}&lon=${encodeURIComponent(latlng.lng)}`;
@@ -1825,6 +1933,7 @@
         if (token !== spotRequestToken) return;
 
         if (!res.ok) {
+          spotLoading.hidden = true;
           spotCard.hidden = true;
           if (isEndpointNotDeployed(res, payload)) {
             setSpotError("This feature isn't available yet, please try again shortly.");
@@ -1837,6 +1946,7 @@
         }
 
         if (payload && payload.error) {
+          spotLoading.hidden = true;
           spotCard.hidden = true;
           setSpotError(payload.error);
           spotPrompt.textContent = "Tap map to try another spot";
@@ -1847,6 +1957,7 @@
       } catch (err) {
         if (err && err.name === "AbortError") return;
         if (token !== spotRequestToken) return;
+        spotLoading.hidden = true;
         spotCard.hidden = true;
         if (err && (err.isTimeout || err.isNetwork)) {
           setSpotError(err.message);
@@ -1854,6 +1965,10 @@
           setSpotError("Could not reach the spot server. Please check your connection and try again.");
         }
         spotPrompt.textContent = "Tap map to try another spot";
+      } finally {
+        if (token === spotRequestToken) {
+          spotLoading.hidden = true;
+        }
       }
     }
 
