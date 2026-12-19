@@ -510,6 +510,129 @@
       font-size: 18px;
     }
 
+    .spot-panel {
+      border-top: 2px solid var(--border);
+      padding-top: 10px;
+      margin-top: 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .spot-panel[hidden] {
+      display: none;
+    }
+
+    .spot-card {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-alt);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .spot-card[hidden] {
+      display: none;
+    }
+
+    .spot-card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .spot-card-title {
+      margin: 0;
+      font-size: var(--font-size);
+      font-weight: 800;
+    }
+
+    .spot-windows {
+      margin: 0;
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .spot-empty {
+      margin: 0;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .spot-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .spot-alert-box {
+      border-top: 1.5px solid var(--border);
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .spot-form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .spot-email-input {
+      font: inherit;
+      min-height: var(--tap-min);
+      min-width: 0;
+      flex: 1 1 200px;
+      width: 100%;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .spot-email-input:focus-visible {
+      outline: 3px solid var(--text);
+      outline-offset: 2px;
+    }
+
+    .spot-privacy-note {
+      margin: 0;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .spot-pin {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      background: #b45309;
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    body.big-text .spot-pin {
+      width: 38px;
+      height: 38px;
+      font-size: 18px;
+    }
+
     @media (min-width: 720px) {
       .controls-panel {
         padding: 12px 18px;
@@ -550,6 +673,10 @@
             <button id="routeModeBtn" type="button" class="switch-btn" role="switch" aria-checked="false">
               <span>Route</span>
               <span id="routeModeState" class="switch-pill">OFF</span>
+            </button>
+            <button id="spotModeBtn" type="button" class="switch-btn" role="switch" aria-checked="false">
+              <span>Spot</span>
+              <span id="spotModeState" class="switch-pill">OFF</span>
             </button>
           </div>
           <button id="bigTextBtn" type="button" class="switch-btn" role="switch" aria-checked="false">
@@ -631,6 +758,41 @@
               </div>
             </div>
             <p class="route-pace-note">Walking time assumes 1.1 m/s, an easy older-adult pace.</p>
+          </div>
+        </div>
+
+        <div id="spotPanel" class="spot-panel" aria-label="Spot sun details" hidden>
+          <div class="route-header-row">
+            <p id="spotPrompt" class="route-prompt" aria-live="polite">Tap map to check direct sun at a spot</p>
+            <button id="spotClearBtn" type="button">Clear</button>
+          </div>
+
+          <div id="spotError" class="status-msg error" role="alert" aria-live="polite" hidden></div>
+
+          <div id="spotCard" class="spot-card" hidden>
+            <div id="spotDemoBanner" class="demo-banner" hidden>DEMO DATA: API not connected. Do not use in the video.</div>
+            <div class="spot-card-header">
+              <h2 class="spot-card-title">Direct sun at this spot today</h2>
+              <button id="spotSpeakBtn" type="button" hidden>Read aloud</button>
+            </div>
+
+            <ul id="spotWindowsList" class="spot-windows" hidden></ul>
+            <p id="spotEmptyMsg" class="spot-empty" hidden>No direct sun predicted at this spot today.</p>
+
+            <div class="spot-meta">
+              <span id="spotFirstSun" class="sun-badge" hidden></span>
+              <span id="spotConfidence" class="sun-badge" hidden></span>
+            </div>
+
+            <form id="spotAlertForm" class="spot-alert-box" novalidate>
+              <label class="time-label" for="spotEmailInput">Alert me 15 minutes before the first sun</label>
+              <div class="spot-form-row">
+                <input id="spotEmailInput" class="spot-email-input" type="email" autocomplete="email" inputmode="email" placeholder="name@example.com" aria-label="Email for first sun alert">
+                <button id="spotAlertBtn" type="submit" class="primary">Send alert link</button>
+              </div>
+              <p class="spot-privacy-note">Your email is used only to send this alert.</p>
+              <div id="spotAlertFeedback" class="status-msg" role="status" aria-live="polite" hidden></div>
+            </form>
           </div>
         </div>
       </div>
@@ -741,6 +903,23 @@
     const sunnyLen = document.getElementById("sunnyLen");
     const sunnyMin = document.getElementById("sunnyMin");
     const sunnySun = document.getElementById("sunnySun");
+    const spotModeBtn = document.getElementById("spotModeBtn");
+    const spotModeState = document.getElementById("spotModeState");
+    const spotPanel = document.getElementById("spotPanel");
+    const spotPrompt = document.getElementById("spotPrompt");
+    const spotClearBtn = document.getElementById("spotClearBtn");
+    const spotError = document.getElementById("spotError");
+    const spotCard = document.getElementById("spotCard");
+    const spotDemoBanner = document.getElementById("spotDemoBanner");
+    const spotSpeakBtn = document.getElementById("spotSpeakBtn");
+    const spotWindowsList = document.getElementById("spotWindowsList");
+    const spotEmptyMsg = document.getElementById("spotEmptyMsg");
+    const spotFirstSun = document.getElementById("spotFirstSun");
+    const spotConfidence = document.getElementById("spotConfidence");
+    const spotAlertForm = document.getElementById("spotAlertForm");
+    const spotEmailInput = document.getElementById("spotEmailInput");
+    const spotAlertBtn = document.getElementById("spotAlertBtn");
+    const spotAlertFeedback = document.getElementById("spotAlertFeedback");
 
     const ROUTE_DEBOUNCE_MS = 400;
     const SUN_DIFF_THRESHOLD = 3;
@@ -757,6 +936,28 @@
     let routeRequestToken = 0;
     let lastComputedSlot = null;
     let lastComputedWeight = null;
+
+    let isSpotMode = false;
+    let spotPoint = null;
+    let spotMarker = null;
+    let spotAbortController = null;
+    let spotRequestToken = 0;
+    let subscribeAbortController = null;
+    let currentSpotData = null;
+    let isSpeaking = false;
+
+    const speechSupported = typeof window !== "undefined" &&
+      "speechSynthesis" in window &&
+      typeof window.SpeechSynthesisUtterance === "function";
+
+    if (speechSupported) {
+      window.speechSynthesis.getVoices();
+      if (typeof window.speechSynthesis.addEventListener === "function") {
+        window.speechSynthesis.addEventListener("voiceschanged", () => {
+          window.speechSynthesis.getVoices();
+        });
+      }
+    }
 
     timeSlider.min = "0";
     timeSlider.max = String(SLOTS.length - 1);
@@ -1320,18 +1521,370 @@
     });
 
     routeModeBtn.addEventListener("click", () => {
-      isRouteMode = !isRouteMode;
+      setRouteMode(!isRouteMode);
+    });
+
+    spotModeBtn.addEventListener("click", () => {
+      setSpotMode(!isSpotMode);
+    });
+
+    function syncPickingState() {
+      const hasPanel = isRouteMode || isSpotMode;
+      controlsPanel.classList.toggle("has-route-panel", hasPanel);
+      mapEl.classList.toggle("route-picking", hasPanel);
+    }
+
+    function setRouteMode(enabled) {
+      if (enabled && isSpotMode) {
+        setSpotMode(false);
+      }
+      isRouteMode = enabled;
       routeModeBtn.setAttribute("aria-checked", String(isRouteMode));
       routeModeState.textContent = isRouteMode ? "ON" : "OFF";
       routePanel.hidden = !isRouteMode;
-      controlsPanel.classList.toggle("has-route-panel", isRouteMode);
-      mapEl.classList.toggle("route-picking", isRouteMode);
       if (!isRouteMode) {
         resetRoute();
       } else {
         updateRoutePrompt();
       }
+      syncPickingState();
       requestAnimationFrame(() => map.invalidateSize());
+    }
+
+    function setSpotError(message) {
+      if (!message) {
+        spotError.hidden = true;
+        spotError.textContent = "";
+        return;
+      }
+      spotError.textContent = message;
+      spotError.hidden = false;
+    }
+
+    function setSpotAlertFeedback(message, isError) {
+      if (!message) {
+        spotAlertFeedback.hidden = true;
+        spotAlertFeedback.textContent = "";
+        spotAlertFeedback.classList.remove("error");
+        return;
+      }
+      spotAlertFeedback.textContent = message;
+      spotAlertFeedback.classList.toggle("error", Boolean(isError));
+      spotAlertFeedback.hidden = false;
+    }
+
+    function stopSpeech() {
+      if (speechSupported) {
+        window.speechSynthesis.cancel();
+      }
+      isSpeaking = false;
+      spotSpeakBtn.textContent = "Read aloud";
+    }
+
+    function resetSpot() {
+      stopSpeech();
+      if (spotAbortController) {
+        spotAbortController.abort();
+        spotAbortController = null;
+      }
+      if (subscribeAbortController) {
+        subscribeAbortController.abort();
+        subscribeAbortController = null;
+      }
+      spotRequestToken++;
+      spotPoint = null;
+      currentSpotData = null;
+      if (spotMarker) {
+        map.removeLayer(spotMarker);
+        spotMarker = null;
+      }
+      spotCard.hidden = true;
+      spotDemoBanner.hidden = true;
+      spotSpeakBtn.hidden = true;
+      spotWindowsList.innerHTML = "";
+      spotWindowsList.hidden = true;
+      spotEmptyMsg.hidden = true;
+      spotFirstSun.hidden = true;
+      spotFirstSun.textContent = "";
+      spotConfidence.hidden = true;
+      spotConfidence.textContent = "";
+      spotAlertBtn.disabled = false;
+      spotAlertBtn.textContent = "Send alert link";
+      setSpotAlertFeedback("", false);
+      setSpotError("");
+      spotPrompt.textContent = "Tap map to check direct sun at a spot";
+    }
+
+    function setSpotMode(enabled) {
+      if (enabled && isRouteMode) {
+        setRouteMode(false);
+      }
+      isSpotMode = enabled;
+      spotModeBtn.setAttribute("aria-checked", String(isSpotMode));
+      spotModeState.textContent = isSpotMode ? "ON" : "OFF";
+      spotPanel.hidden = !isSpotMode;
+      if (!isSpotMode) {
+        resetSpot();
+      } else {
+        spotPrompt.textContent = "Tap map to check direct sun at a spot";
+      }
+      syncPickingState();
+      requestAnimationFrame(() => map.invalidateSize());
+    }
+
+    // MOCK DATA: remove before demo
+    function buildMockSpotResponse() {
+      return {
+        windows: [
+          { start: "00:01", end: "00:02" },
+          { start: "23:58", end: "23:59" }
+        ],
+        first_sun: "00:01",
+        confidence: "DEMO DATA (mock confidence)"
+      };
+    }
+
+    // MOCK DATA: remove before demo
+    function buildMockSubscribeResponse(firstSun) {
+      return {
+        status: "pending_confirmation",
+        first_sun: firstSun || "00:01"
+      };
+    }
+
+    function renderSpotResult(data, isMock) {
+      currentSpotData = data;
+      spotDemoBanner.hidden = !isMock;
+
+      const windows = Array.isArray(data && data.windows) ? data.windows : [];
+      spotWindowsList.innerHTML = "";
+
+      if (windows.length === 0) {
+        spotWindowsList.hidden = true;
+        spotEmptyMsg.hidden = false;
+        spotFirstSun.hidden = true;
+        spotFirstSun.textContent = "";
+      } else {
+        for (const win of windows) {
+          if (!win || typeof win.start !== "string" || typeof win.end !== "string") continue;
+          const li = document.createElement("li");
+          li.textContent = `${win.start} to ${win.end}`;
+          spotWindowsList.appendChild(li);
+        }
+        const hasRendered = spotWindowsList.children.length > 0;
+        spotWindowsList.hidden = !hasRendered;
+        spotEmptyMsg.hidden = hasRendered;
+
+        if (hasRendered && typeof data.first_sun === "string" && data.first_sun.trim()) {
+          spotFirstSun.textContent = `First sun: ${data.first_sun.trim()}`;
+          spotFirstSun.hidden = false;
+        } else {
+          spotFirstSun.hidden = true;
+          spotFirstSun.textContent = "";
+        }
+      }
+
+      if (typeof data.confidence === "string" && data.confidence.trim()) {
+        spotConfidence.textContent = `Confidence: ${data.confidence.trim()}`;
+        spotConfidence.hidden = false;
+      } else {
+        spotConfidence.hidden = true;
+        spotConfidence.textContent = "";
+      }
+
+      spotSpeakBtn.hidden = !speechSupported;
+      stopSpeech();
+      setSpotAlertFeedback("", false);
+      setSpotError("");
+      spotCard.hidden = false;
+      spotPrompt.textContent = "Tap anywhere else on the map to check another spot";
+      requestAnimationFrame(() => map.invalidateSize());
+    }
+
+    async function fetchSpotSun(latlng) {
+      const apiBase = API_BASE.trim().replace(/\/+$/, "");
+      if (!apiBase) {
+        // MOCK DATA: remove before demo
+        renderSpotResult(buildMockSpotResponse(), true);
+        return;
+      }
+
+      if (spotAbortController) {
+        spotAbortController.abort();
+      }
+      spotAbortController = new AbortController();
+      const token = ++spotRequestToken;
+
+      spotPrompt.textContent = "Checking direct sun at this spot...";
+      setSpotError("");
+
+      try {
+        const url = `${apiBase}/spot?lat=${encodeURIComponent(latlng.lat)}&lon=${encodeURIComponent(latlng.lng)}`;
+        const res = await fetch(url, { signal: spotAbortController.signal });
+
+        let payload = null;
+        try {
+          payload = await res.json();
+        } catch (_parseErr) {
+          payload = null;
+        }
+
+        if (token !== spotRequestToken) return;
+
+        if (!res.ok) {
+          const msg = payload && payload.error ? payload.error : `Spot server error (HTTP ${res.status}).`;
+          spotCard.hidden = true;
+          setSpotError(msg);
+          spotPrompt.textContent = "Tap map to try another spot";
+          return;
+        }
+
+        if (payload && payload.error) {
+          spotCard.hidden = true;
+          setSpotError(payload.error);
+          spotPrompt.textContent = "Tap map to try another spot";
+          return;
+        }
+
+        renderSpotResult(payload || {}, false);
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        if (token !== spotRequestToken) return;
+        spotCard.hidden = true;
+        setSpotError("Could not reach the spot server. Please check your connection and try again.");
+        spotPrompt.textContent = "Tap map to try another spot";
+      }
+    }
+
+    function pickPreferredIndianVoice() {
+      if (!speechSupported) return null;
+      const voices = window.speechSynthesis.getVoices();
+      const enIn = voices.find((v) => /^en[-_]in$/i.test(v.lang));
+      if (enIn) return enIn;
+      const hiIn = voices.find((v) => /^hi[-_]in$/i.test(v.lang));
+      if (hiIn) return hiIn;
+      return null;
+    }
+
+    function speakSpotWindows() {
+      if (!speechSupported || !currentSpotData) return;
+      if (isSpeaking) {
+        stopSpeech();
+        return;
+      }
+
+      const windows = Array.isArray(currentSpotData.windows) ? currentSpotData.windows : [];
+      let text = "No direct sun predicted at this spot today.";
+      if (windows.length > 0) {
+        const parts = windows
+          .filter((w) => w && w.start && w.end)
+          .map((w) => `${w.start} to ${w.end}`);
+        if (parts.length > 0) {
+          text = `Direct sun at this spot today: ${parts.join(", ")}.`;
+          if (currentSpotData.first_sun) {
+            text += ` First sun at ${currentSpotData.first_sun}.`;
+          }
+        }
+      }
+
+      window.speechSynthesis.cancel();
+      const utterance = new window.SpeechSynthesisUtterance(text);
+      const voice = pickPreferredIndianVoice();
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+      } else {
+        utterance.lang = "en-IN";
+      }
+
+      isSpeaking = true;
+      spotSpeakBtn.textContent = "Stop reading";
+      utterance.onend = () => {
+        isSpeaking = false;
+        spotSpeakBtn.textContent = "Read aloud";
+      };
+      utterance.onerror = () => {
+        isSpeaking = false;
+        spotSpeakBtn.textContent = "Read aloud";
+      };
+      window.speechSynthesis.speak(utterance);
+    }
+
+    spotSpeakBtn.addEventListener("click", speakSpotWindows);
+
+    spotClearBtn.addEventListener("click", () => {
+      resetSpot();
+      requestAnimationFrame(() => map.invalidateSize());
+    });
+
+    spotAlertForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!spotPoint) {
+        setSpotAlertFeedback("Tap a spot on the map first.", true);
+        return;
+      }
+
+      const email = spotEmailInput.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setSpotAlertFeedback("Please enter a valid email address.", true);
+        return;
+      }
+
+      const apiBase = API_BASE.trim().replace(/\/+$/, "");
+      if (!apiBase) {
+        // MOCK DATA: remove before demo
+        buildMockSubscribeResponse(currentSpotData && currentSpotData.first_sun);
+        setSpotAlertFeedback("Check your inbox and click the confirmation link from AWS to turn on the alert.", false);
+        return;
+      }
+
+      if (subscribeAbortController) {
+        subscribeAbortController.abort();
+      }
+      subscribeAbortController = new AbortController();
+
+      spotAlertBtn.disabled = true;
+      spotAlertBtn.textContent = "Sending...";
+      setSpotAlertFeedback("", false);
+
+      try {
+        const res = await fetch(`${apiBase}/subscribe`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email,
+            lat: spotPoint.lat,
+            lon: spotPoint.lng
+          }),
+          signal: subscribeAbortController.signal
+        });
+
+        let payload = null;
+        try {
+          payload = await res.json();
+        } catch (_parseErr) {
+          payload = null;
+        }
+
+        if (!res.ok) {
+          const msg = payload && payload.error ? payload.error : `Could not set up the alert (HTTP ${res.status}).`;
+          setSpotAlertFeedback(msg, true);
+          return;
+        }
+
+        if (payload && payload.error) {
+          setSpotAlertFeedback(payload.error, true);
+          return;
+        }
+
+        setSpotAlertFeedback("Check your inbox and click the confirmation link from AWS to turn on the alert.", false);
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        setSpotAlertFeedback("Could not reach the alert server. Please check your connection and try again.", true);
+      } finally {
+        spotAlertBtn.disabled = false;
+        spotAlertBtn.textContent = "Send alert link";
+      }
     });
 
     routeResetBtn.addEventListener("click", () => {
@@ -1340,6 +1893,25 @@
     });
 
     map.on("click", (e) => {
+      if (isSpotMode) {
+        spotPoint = e.latlng;
+        if (spotMarker) {
+          spotMarker.setLatLng(spotPoint);
+        } else {
+          spotMarker = L.marker(spotPoint, {
+            icon: L.divIcon({
+              className: "",
+              html: '<div class="spot-pin">S</div>',
+              iconSize: [38, 38],
+              iconAnchor: [19, 19]
+            }),
+            title: "Selected spot"
+          }).addTo(map);
+        }
+        fetchSpotSun(spotPoint);
+        return;
+      }
+
       if (!isRouteMode) return;
       if (!startPoint || (startPoint && endPoint)) {
         resetRoute();
