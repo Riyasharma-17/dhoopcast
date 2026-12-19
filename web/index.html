@@ -2114,6 +2114,50 @@
       requestAnimationFrame(() => map.invalidateSize());
     });
 
+    function placeStartPoint(latlng) {
+      resetRoute();
+      startPoint = latlng;
+      startMarker = L.marker(startPoint, {
+        icon: createPinIcon("A", "start"),
+        title: "Start (A)"
+      }).addTo(map);
+      updateRoutePrompt();
+    }
+
+    function placeEndPoint(latlng) {
+      endPoint = latlng;
+      endMarker = L.marker(endPoint, {
+        icon: createPinIcon("B", "end"),
+        title: "End (B)"
+      }).addTo(map);
+      updateRoutePrompt();
+      calculateRoute();
+    }
+
+    function parseLatLonParam(raw) {
+      if (typeof raw !== "string") return null;
+      const parts = raw.trim().split(",");
+      if (parts.length !== 2) return null;
+      const latStr = parts[0].trim();
+      const lonStr = parts[1].trim();
+      if (!latStr || !lonStr) return null;
+      const lat = Number(latStr);
+      const lon = Number(lonStr);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+      if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+      return L.latLng(lat, lon);
+    }
+
+    function parseDemoRouteParams() {
+      const params = new URLSearchParams(window.location.search);
+      const aLatLng = parseLatLonParam(params.get("a"));
+      const bLatLng = parseLatLonParam(params.get("b"));
+      const tRaw = (params.get("t") || "").trim();
+      const tIndex = SLOTS.findIndex((slot) => slot.label === tRaw);
+      if (!aLatLng || !bLatLng || tIndex < 0) return null;
+      return { aLatLng, bLatLng, tIndex };
+    }
+
     map.on("click", (e) => {
       if (isSpotMode) {
         spotPoint = e.latlng;
@@ -2136,21 +2180,9 @@
 
       if (!isRouteMode) return;
       if (!startPoint || (startPoint && endPoint)) {
-        resetRoute();
-        startPoint = e.latlng;
-        startMarker = L.marker(startPoint, {
-          icon: createPinIcon("A", "start"),
-          title: "Start (A)"
-        }).addTo(map);
-        updateRoutePrompt();
+        placeStartPoint(e.latlng);
       } else {
-        endPoint = e.latlng;
-        endMarker = L.marker(endPoint, {
-          icon: createPinIcon("B", "end"),
-          title: "End (B)"
-        }).addTo(map);
-        updateRoutePrompt();
-        calculateRoute();
+        placeEndPoint(e.latlng);
       }
     });
 
@@ -2168,7 +2200,15 @@
     });
 
     updatePlayControls();
-    selectSlot(initialIndex, { fitBounds: true });
+    const demoParams = parseDemoRouteParams();
+    if (demoParams) {
+      selectSlot(demoParams.tIndex, { fitBounds: true });
+      setRouteMode(true);
+      placeStartPoint(demoParams.aLatLng);
+      placeEndPoint(demoParams.bLatLng);
+    } else {
+      selectSlot(initialIndex, { fitBounds: true });
+    }
   </script>
 </body>
 </html>
