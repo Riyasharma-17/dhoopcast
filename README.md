@@ -123,7 +123,7 @@ The four Lambda handlers are in `backend/` (`route`, `spot`, `subscribe`, `notif
 - **[TEXT-TO-SPEECH TOOL NAME]:** voiceover for the demo video. (Delete this line if the voice was recorded by a person.)
 
 ## Team
-- Riya Sharma: data pipeline and AWS backend
+- Riya Sharma: AWS backend
 - Harika Reddy V.: field validation
 - Sai Bhavya Dannana: frontend
-- Sai Vikram P.: [ROLE]
+- Sai Vikram P.: data pipeline 
