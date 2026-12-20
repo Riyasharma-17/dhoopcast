@@ -119,8 +119,8 @@ The four Lambda handlers are in `backend/` (`route`, `spot`, `subscribe`, `notif
 
 ## AI tools used
 - **Claude (Anthropic):** project planning and the build blueprint, starter repo, the prompts for the web page, the `route`, `spot`/`subscribe` and `notifier` Lambda code, and review of the data and field results. The team ran, tested, changed and deployed it.
-- **AntiGravity agent ([MODEL NAME, e.g. Gemini]):** wrote and edited `web/index.html` from our prompts. The team reviewed and tested it on laptop and phone.
-- **[TEXT-TO-SPEECH TOOL NAME]:** voiceover for the demo video. (Delete this line if the voice was recorded by a person.)
+- **AntiGravity agent ([Gemini]):** wrote and edited `web/index.html` from our prompts. The team reviewed and tested it on laptop and phone.
+
 
 ## Team
 - Riya Sharma: AWS backend
