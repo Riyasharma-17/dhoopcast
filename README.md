@@ -4,7 +4,7 @@
 
 Built for Winter Hacks 2026 (WeMakeDevs x AWS Builder Center). Theme: winter.
 
-** YoutubeVideo:** [[youtube](https://www.youtube.com/watch?v=vK793TgKC8s)] | **Live demo:** https://dhoopcast.amplify.app/
+**YoutubeVideo:** [[youtube](https://www.youtube.com/watch?v=vK793TgKC8s)] | **Live demo:** https://dhoopcast.amplify.app/
 
 ## Try it in 30 seconds
 - Live app: https://dhoopcast.amplify.app/
