@@ -1,0 +1,252 @@
+[
+  {
+    "from": [
+      16.455534,
+      80.536079
+    ],
+    "to": [
+      16.457892,
+      80.53685
+    ],
+    "from_node": "7933525829",
+    "to_node": "7936163204",
+    "slot": "09:00",
+    "sun_gain_pct": 42.7,
+    "shortest": {
+      "len_m": 304.6,
+      "minutes": 4.6,
+      "sun_pct": 57.3
+    },
+    "sunny": {
+      "len_m": 398.8,
+      "minutes": 6.0,
+      "sun_pct": 100.0
+    },
+    "note": "Sunny route is 94 m longer and 43 points sunnier. Walking time assumes 1.1 m/s."
+  },
+  {
+    "from": [
+      16.455534,
+      80.536079
+    ],
+    "to": [
+      16.457892,
+      80.53685
+    ],
+    "from_node": "7933525829",
+    "to_node": "7936163204",
+    "slot": "10:00",
+    "sun_gain_pct": 41.1,
+    "shortest": {
+      "len_m": 304.6,
+      "minutes": 4.6,
+      "sun_pct": 58.9
+    },
+    "sunny": {
+      "len_m": 398.8,
+      "minutes": 6.0,
+      "sun_pct": 100.0
+    },
+    "note": "Sunny route is 94 m longer and 41 points sunnier. Walking time assumes 1.1 m/s."
+  },
+  {
+    "from": [
+      16.455534,
+      80.536079
+    ],
+    "to": [
+      16.458063,
+      80.536834
+    ],
+    "from_node": "7933525829",
+    "to_node": "7936163227",
+    "slot": "09:00",
+    "sun_gain_pct": 40.2,
+    "shortest": {
+      "len_m": 323.6,
+      "minutes": 4.9,
+      "sun_pct": 59.8
+    },
+    "sunny": {
+      "len_m": 417.9,
+      "minutes": 6.3,
+      "sun_pct": 100.0
+    },
+    "note": "Sunny route is 94 m longer and 40 points sunnier. Walking time assumes 1.1 m/s."
+  },
+  {
+    "from": [
+      16.455534,
+      80.536079
+    ],
+    "to": [
+      16.458063,
+      80.536834
+    ],
+    "from_node": "7933525829",
+    "to_node": "7936163227",
+    "slot": "10:00",
+    "sun_gain_pct": 38.7,
+    "shortest": {
+      "len_m": 323.6,
+      "minutes": 4.9,
+      "sun_pct": 61.3
+    },
+    "sunny": {
+      "len_m": 417.9,
+      "minutes": 6.3,
+      "sun_pct": 100.0
+    },
+    "note": "Sunny route is 94 m longer and 39 points sunnier. Walking time assumes 1.1 m/s."
+  },
+  {
+    "from": [
+      16.455712,
+      80.536012
+    ],
+    "to": [
+      16.457044,
+      80.535464
+    ],
+    "from_node": "7933525832",
+    "to_node": "7933525839",
+    "slot": "09:00",
+    "sun_gain_pct": 35.5,
+    "shortest": {
+      "len_m": 205.4,
+      "minutes": 3.1,
+      "sun_pct": 64.5
+    },
+    "sunny": {
+      "len_m": 244.9,
+      "minutes": 3.7,
+      "sun_pct": 100.0
+    },
+    "note": "Sunny route is 40 m longer and 36 points sunnier. Walking time assumes 1.1 m/s."
+  },
+  {
+    "from": [
+      16.455712,
+      80.536012
+    ],
+    "to": [
+      16.457044,
+      80.535464
+    ],
+    "from_node": "7933525832",
+    "to_node": "7933525839",
+    "slot": "10:00",
+    "sun_gain_pct": 32.599999999999994,
+    "shortest": {
+      "len_m": 205.4,
+      "minutes": 3.1,
+      "sun_pct": 67.4
+    },
+    "sunny": {
+      "len_m": 244.9,
+      "minutes": 3.7,
+      "sun_pct": 100.0
+    },
+    "note": "Sunny route is 40 m longer and 33 points sunnier. Walking time assumes 1.1 m/s."
+  },
+  {
+    "from": [
+      16.455609,
+      80.536012
+    ],
+    "to": [
+      16.458889,
+      80.536838
+    ],
+    "from_node": "7933525831",
+    "to_node": "12438760259",
+    "slot": "09:00",
+    "sun_gain_pct": 32.2,
+    "shortest": {
+      "len_m": 403.4,
+      "minutes": 6.1,
+      "sun_pct": 67.8
+    },
+    "sunny": {
+      "len_m": 520.6,
+      "minutes": 7.9,
+      "sun_pct": 100.0
+    },
+    "note": "Sunny route is 117 m longer and 32 points sunnier. Walking time assumes 1.1 m/s."
+  },
+  {
+    "from": [
+      16.455609,
+      80.536012
+    ],
+    "to": [
+      16.458889,
+      80.536838
+    ],
+    "from_node": "7933525831",
+    "to_node": "12438760259",
+    "slot": "10:00",
+    "sun_gain_pct": 31.0,
+    "shortest": {
+      "len_m": 403.4,
+      "minutes": 6.1,
+      "sun_pct": 69.0
+    },
+    "sunny": {
+      "len_m": 520.6,
+      "minutes": 7.9,
+      "sun_pct": 100.0
+    },
+    "note": "Sunny route is 117 m longer and 31 points sunnier. Walking time assumes 1.1 m/s."
+  },
+  {
+    "from": [
+      16.456743,
+      80.536337
+    ],
+    "to": [
+      16.454331,
+      80.53393
+    ],
+    "from_node": "7933525835",
+    "to_node": "7933525844",
+    "slot": "09:00",
+    "sun_gain_pct": 28.099999999999994,
+    "shortest": {
+      "len_m": 470.4,
+      "minutes": 7.1,
+      "sun_pct": 71.9
+    },
+    "sunny": {
+      "len_m": 542.1,
+      "minutes": 8.2,
+      "sun_pct": 100.0
+    },
+    "note": "Sunny route is 72 m longer and 28 points sunnier. Walking time assumes 1.1 m/s."
+  },
+  {
+    "from": [
+      16.456743,
+      80.536337
+    ],
+    "to": [
+      16.454331,
+      80.53393
+    ],
+    "from_node": "7933525835",
+    "to_node": "7933525844",
+    "slot": "10:00",
+    "sun_gain_pct": 23.799999999999997,
+    "shortest": {
+      "len_m": 470.4,
+      "minutes": 7.1,
+      "sun_pct": 76.2
+    },
+    "sunny": {
+      "len_m": 542.1,
+      "minutes": 8.2,
+      "sun_pct": 100.0
+    },
+    "note": "Sunny route is 72 m longer and 24 points sunnier. Walking time assumes 1.1 m/s."
+  }
+]
