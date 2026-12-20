@@ -10,6 +10,8 @@ Built for Winter Hacks 2026 (WeMakeDevs x AWS Builder Center). Theme: winter.
 - Live app: https://dhoopcast.amplify.app/
 - Route demo (09:00, shortest vs sunniest): https://dhoopcast.amplify.app/?a=16.455534,80.536079&b=16.457892,80.53685&t=09:00
 - Spot demo (first sun at 09:00, with email alert signup): https://dhoopcast.amplify.app/?spot=16.456168,80.535735
+<img width="959" height="598" alt="Screenshot 2026-12-20 225028" src="https://github.com/user-attachments/assets/47f982cf-f5bc-4a8d-8f43-b09a57898cc7" />
+<img width="959" height="599" alt="Screenshot 2026-12-20 111149" src="https://github.com/user-attachments/assets/f66d0d9b-a72b-4cea-96b4-bd1eab278c80" />
 
 ## The problem
 A weather app says "Sunny, 14°C", but the lane you walk through can sit in a building's shadow for hours. DhoopCast is built around one person: an older relative planning a morning walk who wants a path and a bench that are actually in the sun.
